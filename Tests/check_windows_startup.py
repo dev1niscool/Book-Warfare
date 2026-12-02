@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 
@@ -47,15 +48,28 @@ def check():
         editor.touch()
         build = batch / "Build.bat"
         marker = "BW_TEST: compiler reached"
+        # PowerShell can expand an 8.3 temp-directory alias to its long name.
+        # Check the actual file while retaining the original argument boundaries.
+        validator = work / "check compiler arguments.py"
+        validator.write_text(
+            "import os, sys\nfrom pathlib import Path\n"
+            "target, project = sys.argv[1:]\n"
+            "option, separator, path = project.partition('=')\n"
+            "assert target == 'BookWarfareEditor' and (option, separator) == ('-Project', '=')\n"
+            "assert Path(path).samefile(os.environ['BW_TEST_PROJECT']), path\n",
+            encoding="ascii",
+        )
         if WINDOWS:
-            build.write_text(f'@echo off\nif not "%~1"=="BookWarfareEditor" exit /b 72\n'
-                             f'if /i not "%~4"=="-Project={repo / "BookWarfare.uproject"}" exit /b 72\n'
+            build.write_text('@echo off\n"%BW_TEST_PYTHON%" "%BW_TEST_VALIDATOR%" "%~1" "%~4"\n'
+                             'if errorlevel 1 exit /b 72\n'
                              f'echo {marker}\nexit /b 73\n', encoding="ascii")
         else:
-            build.write_text(f'#!/bin/sh\n[ "$1" = BookWarfareEditor ] && [ "$4" = "-Project={repo / "BookWarfare.uproject"}" ] || exit 72\n'
+            build.write_text('#!/bin/sh\n"$BW_TEST_PYTHON" "$BW_TEST_VALIDATOR" "$1" "$4" || exit 72\n'
                              f'echo "{marker}"\nexit 73\n')
             build.chmod(0o755)
-        env = {**os.environ, "OS": "Windows_NT", "UE_ROOT": str(engine)}
+        env = {**os.environ, "OS": "Windows_NT", "UE_ROOT": str(engine),
+               "BW_TEST_PYTHON": sys.executable, "BW_TEST_VALIDATOR": str(validator),
+               "BW_TEST_PROJECT": str(repo / "BookWarfare.uproject")}
 
         def intentional_failure(command, markers, environment=env):
             process = subprocess.run(command, cwd=cwd, env=environment, stdin=subprocess.DEVNULL,

@@ -4,6 +4,7 @@
 #include "BWGameMode.h"
 #include "BWGameState.h"
 #include "BWPlayerState.h"
+#include "CollisionQueryParams.h"
 #include "CollisionShape.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"

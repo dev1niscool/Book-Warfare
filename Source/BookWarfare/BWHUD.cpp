@@ -7,9 +7,11 @@
 #include "BWMatchText.h"
 #include "BWPlayerState.h"
 #include "BWPlayerController.h"
+#include "CollisionQueryParams.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "Engine/HitResult.h"
 #include "Engine/World.h"
 
 namespace BWHudStyle
