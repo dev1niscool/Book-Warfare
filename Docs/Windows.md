@@ -8,6 +8,8 @@ Clone the project to a local folder. Cloning also works on PCs where PowerShell 
 git clone https://github.com/dev1niscool/Book-Warfare.git
 ```
 
+If you use the release ZIP, verify its SHA-256 against the accompanying `SHA256SUMS.txt` before extracting. PowerShell can print the hash with `Get-FileHash .\Book-Warfare-UE5-Source.zip -Algorithm SHA256`. If Windows marks the verified ZIP as downloaded, right-click it, open **Properties**, and select **Unblock** before extracting. This keeps the normal script policy for the rest of the PC.
+
 Close the Unreal Editor and double-click **Build-and-Play.cmd** in the repository. It builds and tests the game, then launches it. The window stays open if a build step fails.
 
 To package without launching, run this command from PowerShell in the repository root.

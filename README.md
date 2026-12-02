@@ -31,6 +31,10 @@ Chain returns within eight seconds to make the **Dean’s List** on the third st
 
 The game uses the continuous Harvard map from the walkthrough. Twelve outdoor fields rotate through Tercentenary Theatre, Old Yard, seven River House courts and lawns, Radcliffe Quadrangle, Radcliffe Yard and Cambridge Common. The survey stays loaded between rounds. Red brick, limestone, glass and slate use a simplified material palette, and the mesh keeps the authored façade details, gates and rooflines.
 
+![Widener Library and its steps, seen from Tercentenary Theatre](Docs/Images/campus-survey.webp)
+
+*Widener Library at eye level. Blender rendered this view directly from the packed campus geometry and its material palette.*
+
 | What the packaged campus contains | Count |
 | --- | ---: |
 | Visible triangles | 1,269,001 |
