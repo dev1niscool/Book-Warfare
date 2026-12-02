@@ -4,5 +4,7 @@
   "Category": "Games",
   "Description": "First-person enchanted-book duels and team deathmatch on a surveyed Harvard campus.",
   "Modules": [{ "Name": "BookWarfare", "Type": "Runtime", "LoadingPhase": "Default" }],
-  "Plugins": [{ "Name": "ProceduralMeshComponent", "Enabled": true }]
+  "Plugins": [{ "Name": "ProceduralMeshComponent", "Enabled": true },
+              { "Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": ["Editor"] },
+              { "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] }]
 }

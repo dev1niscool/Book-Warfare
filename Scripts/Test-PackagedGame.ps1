@@ -89,11 +89,12 @@ function Wait-Game {
 }
 
 function Send-DuelControl($Game, [string] $Verb) {
-    # The opt-in Development client forwards these verbs to the same ready/leave actions as the menu.
+    # The sequence distinguishes consecutive uses of the same in-game action.
+    $request = "$Verb $([Guid]::NewGuid().ToString('N'))"
     $deadline = [DateTime]::UtcNow.AddSeconds(2)
     do {
         try {
-            [IO.File]::WriteAllText($Game.Control, $Verb, [Text.UTF8Encoding]::new($false))
+            [IO.File]::WriteAllText($Game.Control, $request, [Text.UTF8Encoding]::new($false))
             return
         } catch [IO.IOException] {
             # A Windows read handle may briefly deny writes while the game polls the file.
@@ -114,6 +115,42 @@ function Assert-CampusBeforeRound($Game, [int] $Players, [int] $After) {
         $confirmation.Index -ge $clock.Index -or $confirmation.Index -ge $kickoff.Index) {
         throw "The round clock requires campus confirmation from $Players/$Players players before kickoff. See $($Game.Log)"
     }
+}
+
+function Wait-TravelState($Game, [string] $State) {
+    $after = (Get-GameLog $Game).Length
+    Send-DuelControl $Game $State
+    $cast = if ($State.EndsWith('ride')) { 'blocked' } else { 'enabled' }
+    Wait-Game $Game "BookWarfare smoke: observed $State, casting $cast" $State -After $after
+}
+
+function Test-DuelTravel($Server, $Guest) {
+    # One rider is controlled by a remote client and one by the listen host.
+    foreach ($rider in @($Guest, $Server)) {
+        $observer = if ($rider -eq $Guest) { $Server } else { $Guest }
+        Send-DuelControl $rider 'ride'
+        Wait-TravelState $observer 'peer-ride'
+        Wait-TravelState $rider 'self-ride'
+        if ($rider -eq $Guest) {
+            $after = (Get-GameLog $Server).Length
+            Send-DuelControl $Server 'track-peer'
+            Wait-Game $Server 'BookWarfare smoke: tracking remote rider' 'remote start position' -After $after
+            Send-DuelControl $Guest 'drive'
+            Send-DuelControl $Server 'peer-moved'
+            Wait-Game $Server 'BookWarfare smoke: remote rider traveled one metre' 'authoritative movement from guest input' -After $after
+        }
+        if ($rider -eq $Server) {
+            $after = (Get-GameLog $Server).Length
+            Send-DuelControl $Server 'cast'
+            Wait-Game $Server 'BookWarfare smoke: cast created 0 bolt' 'mounted cast was blocked' -After $after
+        }
+        Send-DuelControl $rider 'walk'
+        Wait-TravelState $observer 'peer-walk'
+        Wait-TravelState $rider 'self-walk'
+    }
+    $after = (Get-GameLog $Server).Length
+    Send-DuelControl $Server 'cast'
+    Wait-Game $Server 'BookWarfare smoke: cast created 1 bolt' 'dismounted cast launched' -After $after
 }
 
 function Test-TeamMatch {
@@ -182,6 +219,8 @@ function Test-DuelRoom {
     Wait-Game $server $geometry 'duel host campus' -After $beforeResume
     Wait-Game $guest $localDuel 'guest campus decode, acknowledgement and replicated active duel' -After $beforeGuestResume
 
+    Test-DuelTravel $server $guest
+
     $beforeLeave = (Get-GameLog $server).Length
     Send-DuelControl $guest 'leave'
     Wait-Game $server $duelOpen 'return to room after guest departure' -After $beforeLeave
@@ -189,17 +228,31 @@ function Test-DuelRoom {
     Stop-Game $guest
 
     $beforeReplacement = (Get-GameLog $server).Length
-    $replacement = Start-Game 'Duel' 'Replacement' $address
+    $replacement = Start-Game 'Duel' 'Replacement' $address -DuelControl
     Wait-Game $replacement $welcome 'replacement guest network welcome'
     Wait-Game $server 'BookWarfare: duel seats 2/2, ready 0/2' 'free seat accepted a new unready guest' -After $beforeReplacement
+    Wait-Game $replacement $geometry 'existing campus streamed to the replacement guest'
+    $beforeRematch = (Get-GameLog $server).Length
+    $beforeGuestRematch = (Get-GameLog $replacement).Length
+    Send-DuelControl $server 'ready'
+    Wait-Game $server 'BookWarfare: duel seats 2/2, ready 1/2' 'host ready for rematch' -After $beforeRematch
+    Send-DuelControl $replacement 'ready'
+    Wait-Game $server $duelStart 'new guest entered the retained campus' -After $beforeRematch
+    Wait-Game $replacement '(?s)BookWarfare: local duel survey reported ready.*?BookWarfare: local duel field active' 'replacement guest acknowledged the retained campus' -After $beforeGuestRematch
+    Assert-CampusBeforeRound $server 2 $beforeRematch
+    if ([regex]::Matches((Get-GameLog $server), $geometry).Count -ne 1) {
+        throw "The host rebuilt the campus during a room return or rematch. See $($server.Log)"
+    }
     if ((Get-GameLog $server) -match $positiveBots) { throw "A bot joined the private duel. See $($server.Log)" }
     Stop-Game $replacement
     Stop-Game $server
-    Write-Host 'Private duel passed with full-room rejection, a cancelled countdown, a human-only match and reuse of the departed seat.'
+    Write-Host 'Duel passed with two human riders, cast gating, a cancelled countdown and a replacement guest on the retained campus.'
 }
 
 function Test-PracticeDuel {
-    $practice = Start-Game 'Practice' 'Player' '/Engine/Maps/Entry?Playlist=DuelPractice' -DuelControl
+    $practice = Start-Game 'Practice' 'Player' '/Engine/Maps/Entry' -DuelControl
+    Send-DuelControl $practice 'practice'
+    Wait-Game $practice 'BookWarfare smoke: starting practice from the front menu' 'ordinary standalone menu'
     Wait-Game $practice $duelOpen 'practice duel room'
     Wait-Game $practice 'BookWarfare: duel seats 2/2, ready 1/2' 'one ready practice opponent'
     $beforePractice = (Get-GameLog $practice).Length
@@ -208,8 +261,9 @@ function Test-PracticeDuel {
     Wait-Game $practice 'BookWarfare: duel started \(1 humans, 1 bots\)' 'one player and one bot at practice kickoff' -After $beforePractice
     Assert-CampusBeforeRound $practice 1 $beforePractice
     Wait-Game $practice $localDuel 'practice campus decode, acknowledgement and active duel' -After $beforePractice
+    Wait-Game $practice '(?s)BookWarfare: first mascot kill.*?BookWarfare: mascot respawned' 'practice bot scored and its human opponent returned' -After $beforePractice
     Stop-Game $practice
-    Write-Host 'Practice duel passed with one player and one bot.'
+    Write-Host 'The front menu started a one-bot practice duel with scoring and respawn.'
 }
 
 try {

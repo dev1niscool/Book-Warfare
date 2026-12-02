@@ -22,7 +22,7 @@ public:
     UPROPERTY(Replicated) float LobbyStartsAt = 0;
     UPROPERTY(Replicated) int32 RoundNumber = 0;
     UPROPERTY(Replicated) int32 WinningHouse = INDEX_NONE;
-    UPROPERTY(Replicated) int32 VenueIndex = 0;
+    UPROPERTY(Replicated) int32 DuelLoadSerial = 0;
     UPROPERTY(Replicated) float PhaseEndsAt = 0.0f;
     UPROPERTY(Replicated) bool bIntermission = true;
     UPROPERTY(Replicated) FString LastBulletin;

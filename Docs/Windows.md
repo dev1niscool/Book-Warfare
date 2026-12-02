@@ -2,13 +2,13 @@
 
 Install Unreal Engine **5.5** from the Epic Games Launcher. In Visual Studio Installer, install Visual Studio 2022 with **Game development with C++**, the MSVC v143 x64/x86 tools and Windows SDK 10.0.22621.0. If UnrealBuildTool asks for the compiler used for UE 5.5, the Individual components tab offers MSVC v143 14.38 (VS 17.8). Epic used that compiler and SDK on its 5.5 build farm. [Install Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/install-unreal-engine?application_version=5.5) · [UE 5.5 release notes](https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-5-5-release-notes?application_version=5.5)
 
-Clone the project to a local folder. Cloning also works on PCs where PowerShell blocks unsigned scripts extracted from a downloaded ZIP.
+Download the source ZIP from the latest release, or clone the project into a local folder. Both include the campus, native art inputs and build scripts. [Source ZIP for v0.4.0](https://github.com/dev1niscool/Book-Warfare/archive/refs/tags/v0.4.0-source.zip) · [Latest release and checksums](https://github.com/dev1niscool/Book-Warfare/releases/latest)
 
 ```powershell
 git clone https://github.com/dev1niscool/Book-Warfare.git
 ```
 
-If you use the release ZIP, verify its SHA-256 against the accompanying `SHA256SUMS.txt` before extracting. PowerShell can print the hash with `Get-FileHash .\Book-Warfare-UE5-Source.zip -Algorithm SHA256`. If Windows marks the verified ZIP as downloaded, right-click it, open **Properties**, and select **Unblock** before extracting. This keeps the normal script policy for the rest of the PC.
+If you download the separately packaged `Book-Warfare-UE5-Source.zip`, compare its SHA-256 with the entry for that filename in the release’s `SHA256SUMS.txt`. PowerShell prints the hash with `Get-FileHash .\Book-Warfare-UE5-Source.zip -Algorithm SHA256`. If Windows marks a downloaded ZIP as blocked, right-click it, open **Properties**, and select **Unblock** before extracting. This keeps the normal script policy for the rest of the PC.
 
 Close the Unreal Editor and double-click **Build-and-Play.cmd** in the repository. It builds and tests the game, then launches it. The window stays open if a build step fails.
 
@@ -24,13 +24,15 @@ The script finds the Unreal installation registered for the project or the stand
 .\Build-Windows.ps1 -EngineRoot 'D:\Epic Games\UE_5.5'
 ```
 
-The script compiles the editor target, runs the project's Unreal automation tests, then cooks and packages a Win64 Development build. It also exercises a team match, a private 1v1 room and a solo practice duel using the packaged game. It prints the launcher and test report paths when it finishes. [Unreal build and packaging operations](https://dev.epicgames.com/documentation/en-us/unreal-engine/build-operations-cooking-packaging-deploying-and-running-projects-in-unreal-engine?application_version=5.5)
+The script compiles the editor target, imports the campus materials and foliage with Unreal Editor, runs the project's Unreal automation tests, then cooks and packages a Win64 Development build. It also exercises a team match, a private 1v1 room and a solo practice duel using the packaged game. It prints the launcher and test report paths when it finishes. [Unreal build and packaging operations](https://dev.epicgames.com/documentation/en-us/unreal-engine/build-operations-cooking-packaging-deploying-and-running-projects-in-unreal-engine?application_version=5.5)
 
 ## Play or share
 
 Double-click `Saved\Builds\<run>\Windows\BookWarfare.exe`. To share a build, zip the entire `Windows` folder. Friends playing the packaged game can use the included prerequisite installer under `Engine\Extras\Redist\en-us` if their Windows installation needs the Visual C++ runtime.
 
-For a private duel, select **Host 1v1** in the launch lobby. Use **Copy address** in the reading room to share the host's local address (for example `192.168.1.20:7777`). Your friend enters it under **Join by address**. The host can choose the field with **Previous** and **Next**. When both players select **Ready**, a three-second countdown starts. Either player can choose **Unready** during the countdown. Both copies of the game then load the selected field. Play begins when both report that the campus is ready. To play alone, choose **Practice 1v1 with a bot**. The launch lobby also offers **Host team deathmatch** and **Play solo with bots**.
+For a private duel, select **Host 1v1** in the launch lobby. Use **Copy address** in the reading room to share the host's local address (for example `192.168.1.20:7777`). Your friend enters it under **Join by address**. When both players select **Ready**, a three-second countdown starts. Either player can choose **Unready** during the countdown. Play begins when both copies have loaded the continuous Harvard campus. To play alone, choose **Practice 1v1 with a bot**. The launch lobby also offers **Host team deathmatch** and **Play solo with bots**.
+
+Use WASD and the mouse to move and look. Press **Q** to ride or park the kick scooter, which reaches 16 m/s. Hold **Left Shift** to sprint and hold **left mouse** to cast on foot. **Space** jumps, **Tab** shows standings while held and **Esc** opens match controls. The HUD tracks the nearest of twelve landmarks as you travel. Surviving players keep their positions between team rounds. [Controls and scoring](../README.md#move-and-cast)
 
 For internet play, friends can use a publicly reachable IPv4 address or a DNS name such as `books.example.org:7777`. Allow the game's UDP port through the host firewall and forward it to the host PC on networks that use a router with NAT. Players on the same virtual LAN can also use the host's address on that network. Omitting the port uses 7777.
 
@@ -44,10 +46,10 @@ Start-MpScan -ScanType CustomScan -ScanPath 'D:\Games\BookWarfareBuilds\<run>\Wi
 
 ## Verify a build
 
-The editor automation report is `Reports\Automation\index.json`. A failing test, an empty suite or a missing report stops packaging. The packaged smoke test saves separate `Team`, `Duel` and `Practice` logs under `Reports\Multiplayer\<session>`. It launches real game processes on loopback and checks these outcomes.
+Asset preparation writes `Reports\Materials.log`. The editor automation report is `Reports\Automation\index.json`. A failing test, an empty suite or a missing report stops packaging. The packaged smoke test saves separate `Team`, `Duel` and `Practice` logs under `Reports\Multiplayer\<session>`. It launches real game processes on loopback and checks these outcomes.
 
 - In a team match, the host and remote player load the campus. Bots score, the remote player receives the updated score, and a defeated mascot respawns.
-- In a private duel, the host can ready up alone. A guest takes the second seat and a third process receives the full-room message. The guest can unready during the countdown. When both players ready again, the server waits for both PCs to confirm the campus is loaded before starting the round clock. The match has two human players and zero bots. After the guest leaves, the host returns to the room unready and a replacement can join.
+- In a private duel, the host can ready up alone. A guest takes the second seat and a third process receives the full-room message. The guest can unready during the countdown. When both players ready again, the server waits for both PCs to confirm the campus is loaded before starting the round clock. The match has two human players and zero bots. After the guest leaves, the host returns to the room unready and a replacement can join. Both players mount and dismount while the other observes, and the test checks casting in both modes. The rematch uses the campus already in memory.
 - In a practice duel, the bot occupies the second seat. After the local player readies up and confirms the campus has loaded, the round starts with one human and one bot.
 
 The local test controls send ready, unready and leave actions through the packaged Development game's normal lobby handlers. Rendering, audio, controls and a connection between two separate PCs still require an interactive playtest.

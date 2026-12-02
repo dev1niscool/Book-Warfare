@@ -25,7 +25,7 @@ void ABWGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) co
     DOREPLIFETIME(ABWGameState, LobbyStartsAt);
     DOREPLIFETIME(ABWGameState, RoundNumber);
     DOREPLIFETIME(ABWGameState, WinningHouse);
-    DOREPLIFETIME(ABWGameState, VenueIndex);
+    DOREPLIFETIME(ABWGameState, DuelLoadSerial);
     DOREPLIFETIME(ABWGameState, PhaseEndsAt);
     DOREPLIFETIME(ABWGameState, bIntermission);
     DOREPLIFETIME(ABWGameState, LastBulletin);

@@ -260,30 +260,13 @@ FText SBWLobbyWidget::ReadinessText() const
     {
         const float Remaining = static_cast<float>(State->LobbyStartsAt - State->GetServerWorldTimeSeconds());
         const int32 Seconds = FMath::Max(0, FMath::CeilToInt(Remaining));
-        return FText::FromString(Seconds ? FString::Printf(TEXT("Starting in %d…"), Seconds) : FString(TEXT("Opening the field…")));
+        return FText::FromString(Seconds ? FString::Printf(TEXT("Starting in %d…"), Seconds) : FString(TEXT("Opening the campus…")));
     }
     const auto* River = Occupant(0);
     const auto* Quad = Occupant(1);
     const int32 Filled = (River ? 1 : 0) + (Quad ? 1 : 0);
     const int32 Ready = (River && River->bLobbyReady ? 1 : 0) + (Quad && Quad->bLobbyReady ? 1 : 0);
     return FText::FromString(FString::Printf(TEXT("%d / 2 seats filled     •     %d ready"), Filled, Ready));
-}
-
-TSharedRef<SWidget> SBWLobbyWidget::VenueButton(int32 Direction)
-{
-    using namespace BWLobbyStyle;
-    return SNew(SButton).ButtonStyle(&SecondaryStyle).ContentPadding(FMargin(10, 5))
-        .IsEnabled_Lambda([this]()
-        {
-            const auto* State = Match();
-            return State && !State->bPreparingDuel && Owner.IsValid() && !Owner->IsTravelPending();
-        })
-        .OnClicked_Lambda([Weak = Owner, Direction]()
-        {
-            if (Weak.IsValid()) Weak->ChangeDuelVenue(Direction);
-            return FReply::Handled();
-        })
-        [Text(Direction < 0 ? TEXT("Previous") : TEXT("Next"), 11, Paper)];
 }
 
 TSharedRef<SWidget> SBWLobbyWidget::ShareRow()
@@ -307,7 +290,6 @@ TSharedRef<SWidget> SBWLobbyWidget::ShareRow()
 TSharedRef<SWidget> SBWLobbyWidget::Room()
 {
     using namespace BWLobbyStyle;
-    const bool bHost = Owner.IsValid() && Owner->HasAuthority();
     return SNew(SVerticalBox)
         + SVerticalBox::Slot().AutoHeight()
         [
@@ -325,26 +307,6 @@ TSharedRef<SWidget> SBWLobbyWidget::Room()
             SNew(SHorizontalBox)
             + SHorizontalBox::Slot().FillWidth(1.f)[ Seat(0) ]
             + SHorizontalBox::Slot().FillWidth(1.f).Padding(7, 0, 0, 0)[ Seat(1) ]
-        ]
-        + SVerticalBox::Slot().AutoHeight().Padding(0, 16, 0, 4)[ Text(TEXT("Duel field"), 13, Quiet) ]
-        + SVerticalBox::Slot().AutoHeight()
-        [
-            SNew(SHorizontalBox)
-            + SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
-            [
-                SNew(STextBlock).Font(Face(16, true)).ColorAndOpacity(Paper).AutoWrapText(true)
-                .Text_Lambda([this]()
-                {
-                    const auto* State = Match();
-                    const auto& Venues = ABWCampus::GetVenues();
-                    return FText::FromString(State && Venues.IsValidIndex(State->VenueIndex) ?
-                        Venues[State->VenueIndex].Name : FString(TEXT("Selecting a field…")));
-                })
-            ]
-            + SHorizontalBox::Slot().AutoWidth().Padding(6, 0, 0, 0)
-            [ bHost ? VenueButton(-1) : SNullWidget::NullWidget ]
-            + SHorizontalBox::Slot().AutoWidth().Padding(4, 0, 0, 0)
-            [ bHost ? VenueButton(1) : SNullWidget::NullWidget ]
         ]
         + SVerticalBox::Slot().AutoHeight().Padding(0, 15, 0, 0)[ ShareRow() ]
         + SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 9)
@@ -406,7 +368,7 @@ TSharedRef<SWidget> SBWLobbyWidget::Field()
             + SHorizontalBox::Slot().FillWidth(1.f).Padding(7, 0, 0, 0)[ Button(TEXT("Host team deathmatch"), &ABWPlayerController::HostMatch) ]
         ]
         + SVerticalBox::Slot().AutoHeight().Padding(0, 16, 0, 12)
-        [ Text(TEXT("WASD move   •   Shift sprint   •   Space jump   •   Hold click to cast   •   Tab standings"), 11, Quiet) ]
+        [ Text(TEXT("WASD move   •   Q ride or park scooter   •   Hold click to cast on foot   •   Tab standings"), 11, Quiet) ]
         + SVerticalBox::Slot().AutoHeight()
         [
             SNew(SHorizontalBox)

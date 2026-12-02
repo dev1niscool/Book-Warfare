@@ -31,7 +31,6 @@ public:
     void JoinMatch(const FString& Address);
     void CancelJoin();
     void ToggleDuelReady();
-    void ChangeDuelVenue(int32 Direction);
     void CopyHostAddress();
     void NextHostAddress();
     bool HasAlternateAddresses() const { return ShareEndpoints.Num() > 1; }
@@ -40,8 +39,7 @@ public:
     const FString& GetShareAddress() const { return ShareAddress; }
     const FString& GetMenuMessage() const { return MenuMessage; }
     UFUNCTION(Server, Reliable) void ServerSetLobbyReady(bool bReady);
-    UFUNCTION(Server, Reliable) void ServerSelectDuelVenue(int32 Direction);
-    UFUNCTION(Server, Reliable) void ServerReportDuelSurvey(ABWCampus* Campus, bool bLoaded);
+    UFUNCTION(Server, Reliable) void ServerReportDuelSurvey(ABWCampus* Campus, int32 LoadSerial, bool bLoaded);
 
 protected:
     virtual void BeginPlay() override;
@@ -50,7 +48,7 @@ protected:
 
 private:
     void SyncLobbyScreen();
-    void PollDuelSurvey(ABWCampus* Campus);
+    void PollDuelSurvey(ABWCampus* Campus, int32 LoadSerial);
     void SetMenuPage(EBWMenuPage Page);
     void OpenFieldMenu();
     void ShowScores();
@@ -65,12 +63,15 @@ private:
     void PollDuelSmokeControl();
     FString SmokeControlFile;
     FString LastSmokeCommand;
+    TWeakObjectPtr<APawn> SmokeTrackedRider;
+    FVector SmokeRiderStart = FVector::ZeroVector;
 #endif
     bool bShowScores = false;
     bool bTravelPending = false;
     bool bJoiningRemote = false;
     int32 LastDuelPhase = 0;
     TWeakObjectPtr<ABWCampus> ReportedDuelSurvey;
+    int32 ReportedLoadSerial = INDEX_NONE;
     EBWMenuPage CurrentPage = EBWMenuPage::Closed;
     TSharedPtr<SBWLobbyWidget> Menu;
     TWeakObjectPtr<UGameViewportClient> MenuViewport;

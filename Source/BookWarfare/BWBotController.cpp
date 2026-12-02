@@ -1,21 +1,22 @@
 #include "BWBotController.h"
 
-#include "BWCampus.h"
 #include "BWCharacter.h"
 #include "BWGameMode.h"
 #include "BWGameState.h"
 #include "BWPlayerState.h"
+#include "CollisionShape.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
 
 namespace
 {
-    bool CanReceivePass(ABWCharacter* Book, int32 House, const FBWVenue& Field)
+    constexpr double CircleDistance=1550.;
+    constexpr double PassDistance=3600.;
+    bool ClearForPass(UWorld& World,const ABWCharacter& Book,const ABWCharacter& Other)
     {
-        if (!IsValid(Book) || !Book->IsInPlay() || Book->IsProtected()) return false;
-        const auto* Student = Book->GetPlayerState<ABWPlayerState>();
-        return Student && Student->House != INDEX_NONE && Student->House != House &&
-            FVector::DistSquared2D(Book->GetActorLocation(), Field.Center) <= FMath::Square(Field.Radius+60.0);
+        return !World.LineTraceTestByObjectType(Book.GetPawnViewLocation(),Other.GetAimPoint(),
+            FCollisionObjectQueryParams(ECC_WorldStatic),FCollisionQueryParams(SCENE_QUERY_STAT(ReadingCircle),false,&Book));
     }
 }
 
@@ -26,122 +27,184 @@ ABWBotController::ABWBotController()
     bSetControlRotationFromPawnOrientation = false;
 }
 
-void ABWBotController::StartLap(ABWCharacter* Book, const FBWVenue& Field, double Now)
+ABWCharacter* ABWBotController::ChooseReader() const
 {
-    Skater = Book;
-    Partner.Reset();
-    const FVector Offset = Book->GetActorLocation() - Field.Center;
-    Angle = FMath::Atan2(Offset.Y, Offset.X);
-    FRandomStream Pattern(GetUniqueID() ^ (RoundNumber * 701));
-    TurnRate = Pattern.FRandRange(.25f,.39f) * (Pattern.RandRange(0,1) ? 1.0 : -1.0);
-    Lane = Pattern.FRandRange(.38f,.65f);
-    NextHop = Now + Pattern.FRandRange(5.f,8.f);
-    NextPass = Now + Pattern.FRandRange(.3f,1.1f);
-    NextPartnerCheck = Now;
-    ChangePartnerAt = Now;
-    NextCheck = Now + 1.25;
-    LastPosition = Book->GetActorLocation();
-    PartnerIndex = Pattern.RandRange(0,5);
-}
-
-void ABWBotController::SkateLap(ABWCharacter* Book, const FBWVenue& Field, float DeltaSeconds, double Now)
-{
-    Angle += TurnRate * DeltaSeconds;
-    const FVector Here = Book->GetActorLocation();
-    const double Radius = Lane * Field.Radius;
-    const FVector Mark = Field.Center + FVector(Radius*FMath::Cos(Angle), Radius*FMath::Sin(Angle), 0);
-    const FVector ToMark(Mark.X-Here.X, Mark.Y-Here.Y, 0);
-    Book->AddMovementInput(ToMark.GetSafeNormal(), float(FMath::Clamp(ToMark.Size()/210.0, 0.0, .83)));
-
-    if (Now >= NextCheck)
+    const auto* Match=GetWorld()->GetGameState<ABWGameState>();
+    const auto* Self=GetPlayerState<ABWPlayerState>();
+    if (!Match || !Self) return nullptr;
+    // Share the bot roster across human readers. If two friends head to
+    // different houses, the whole pack need not gather around just one.
+    TArray<ABWCharacter*, TInlineAllocator<8>> Readers;
+    int32 EarlierBots=0;
+    for (const APlayerState* PS : Match->PlayerArray)
     {
-        // A book bumping a neighbour skips a beat on its lap and changes lanes.
-        if (ToMark.SizeSquared() > FMath::Square(115.0) &&
-            FVector::DistSquared2D(Here, LastPosition) < FMath::Square(24.0))
+        if (!PS) continue;
+        if (PS->IsABot())
         {
-            Angle += FMath::Sign(TurnRate)*.72;
-            Lane = Lane > .5 ? .38 : .64;
-            NextHop = Now;
+            if (PS->GetPlayerId()<Self->GetPlayerId()) ++EarlierBots;
+            continue;
         }
-        LastPosition = Here;
-        NextCheck = Now + 1.25;
+        auto* Reader=Cast<ABWCharacter>(PS->GetPawn());
+        if (Reader && Reader->IsInPlay()) Readers.Add(Reader);
     }
+    Readers.Sort([](const ABWCharacter& A,const ABWCharacter& B)
+    {
+        return A.GetPlayerState()->GetPlayerId()<B.GetPlayerState()->GetPlayerId();
+    });
+    return Readers.IsEmpty()?nullptr:Readers[EarlierBots%Readers.Num()];
+}
 
-    if (Now >= NextHop && Book->GetCharacterMovement()->IsMovingOnGround())
+ABWCharacter* ABWBotController::NearbyPartner(const ABWCharacter& Book,int32 House) const
+{
+    const auto* Match=GetWorld()->GetGameState<ABWGameState>();
+    if (!Match) return nullptr;
+    ABWCharacter* Nearest=nullptr;
+    double Best=TNumericLimits<double>::Max();
+    for (const APlayerState* Student : Match->PlayerArray)
     {
-        Book->Jump();
-        NextHop = Now + 6.0 + Lane*3.0;
+        const auto* PS=Cast<ABWPlayerState>(Student);
+        auto* Other=PS ? Cast<ABWCharacter>(PS->GetPawn()) : nullptr;
+        if (!Other || !Other->IsInPlay() || Other->IsProtected() || PS->House==INDEX_NONE || PS->House==House) continue;
+        const double Distance=FVector::DistSquared(Book.GetPawnViewLocation(),Other->GetAimPoint());
+        if (Distance>PassDistance*PassDistance || !ClearForPass(*GetWorld(),Book,*Other)) continue;
+        const double Rank=Distance*(PS->IsABot()?1.:.70)*(Other==Partner.Get()?.65:1.);
+        if (Rank<Best) { Best=Rank; Nearest=Other; }
     }
-    else
+    return Nearest;
+}
+
+bool ABWBotController::HasOpenApproach(const ABWCharacter& Book,const FVector& Point) const
+{
+    // Probe above the walkable step allowance. CharacterMovement supplies the
+    // capsule, gravity and actual stair climbing while following these markers.
+    const FVector Lift(0,0,2);
+    return !GetWorld()->SweepTestByObjectType(Book.GetActorLocation()+Lift,Point+Lift,FQuat::Identity,
+        FCollisionObjectQueryParams(ECC_WorldStatic),FCollisionShape::MakeSphere(29.f),
+        FCollisionQueryParams(SCENE_QUERY_STAT(CampusBookRoute),false,&Book));
+}
+
+void ABWBotController::RememberReader(const ABWCharacter& Book,ABWCharacter* Reader)
+{
+    if (Leader.Get()!=Reader) { Footsteps.Reset(); Leader=Reader; StartPlace=Book.GetActorLocation(); }
+    if (!Reader) return;
+    const FVector Here=Reader->GetActorLocation();
+    if (!Footsteps.IsEmpty() && FVector::DistSquared2D(Footsteps.Last(),Here)>FMath::Square(3000.))
+        Footsteps.Reset(); // New edition, not a traversable segment.
+    if (!Reader->GetCharacterMovement()->IsMovingOnGround()) return;
+    if (Footsteps.IsEmpty() || FVector::DistSquared(Here,Footsteps.Last())>FMath::Square(155.))
     {
-        Book->StopJumping();
+        if (Footsteps.Num()>=384) Footsteps.RemoveAt(0,64,EAllowShrinking::No);
+        Footsteps.Add(Here);
     }
 }
 
-ABWCharacter* ABWBotController::NextPartner(int32 House, const FBWVenue& Field)
+FVector ABWBotController::NextFootstep(const ABWCharacter& Book,const FVector& Reader)
 {
-    const auto* Scoreboard = GetWorld()->GetGameState<ABWGameState>();
-    if (!Scoreboard || Scoreboard->PlayerArray.IsEmpty()) return nullptr;
-    const int32 Count = Scoreboard->PlayerArray.Num();
-    for (int32 I = 0; I < Count; ++I)
+    const FVector Here=Book.GetActorLocation();
+    if (HasOpenApproach(Book,Reader)) { Footsteps.Reset(); return Reader; }
+    // These are the reader's own positions through gates, paths and stairs.
+    // Skip points only when a book-width sweep confirms the shortcut.
+    while (Footsteps.Num()>1 && FVector::DistSquared2D(Here,Footsteps[0])<FMath::Square(160.))
+        Footsteps.RemoveAt(0,1,EAllowShrinking::No);
+    for (int32 I=FMath::Min(Footsteps.Num()-1,18); I>0; --I)
     {
-        const int32 Slot = (PartnerIndex+I) % Count;
-        const APlayerState* Student = Scoreboard->PlayerArray[Slot];
-        auto* Book = Student ? Cast<ABWCharacter>(Student->GetPawn()) : nullptr;
-        if (!CanReceivePass(Book,House,Field)) continue;
-        PartnerIndex = (Slot+1) % Count;
-        return Book;
+        if (!HasOpenApproach(Book,Footsteps[I])) continue;
+        Footsteps.RemoveAt(0,I,EAllowShrinking::No);
+        break;
     }
-    return nullptr;
+    return Footsteps.IsEmpty()?Reader:Footsteps[0];
+}
+
+void ABWBotController::PickTravelDirection(ABWCharacter& Book,const FVector& Goal)
+{
+    const FVector From=Book.GetActorLocation();
+    const FVector Preferred=(Goal-From).GetSafeNormal2D();
+    WalkDirection=FVector::ZeroVector;
+    for (double Degrees : {0.,32.,-32.,65.,-65.,98.,-98.})
+    {
+        const FVector Candidate=Preferred.RotateAngleAxis(Degrees*DetourSide,FVector::UpVector);
+        if (HasOpenApproach(Book,From+Candidate*160.)) { WalkDirection=Candidate; break; }
+    }
 }
 
 void ABWBotController::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    auto* Book = Cast<ABWCharacter>(GetPawn());
-    const auto* Match = GetWorld()->GetAuthGameMode<ABWGameMode>();
-    const auto* State = GetWorld()->GetGameState<ABWGameState>();
-    const auto* Student = GetPlayerState<ABWPlayerState>();
-    if (!Book || !Match || !Student || Student->House == INDEX_NONE || !State ||
-        !Match->IsPlayActive() || !Book->IsInPlay()) return;
-
-    const TArray<FBWVenue>& Fields = ABWCampus::GetVenues();
-    if (!Fields.IsValidIndex(State->VenueIndex)) return;
-    const FBWVenue& Field = Fields[State->VenueIndex];
-    const double Now = GetWorld()->GetTimeSeconds();
-    if (Skater.Get() != Book || VenueIndex != State->VenueIndex || RoundNumber != State->RoundNumber)
+    auto* Book=Cast<ABWCharacter>(GetPawn());
+    auto* Match=GetWorld()->GetAuthGameMode<ABWGameMode>();
+    const auto* Student=GetPlayerState<ABWPlayerState>();
+    if (!Book || !Match || !Student || Student->House==INDEX_NONE || !Match->IsPlayActive() || !Book->IsInPlay()) return;
+    const double Now=GetWorld()->GetTimeSeconds();
+    const FVector Here=Book->GetActorLocation();
+    if (Skater.Get()!=Book || FVector::DistSquared2D(Here,LastPosition)>FMath::Square(4000.))
     {
-        VenueIndex = State->VenueIndex;
-        RoundNumber = State->RoundNumber;
-        StartLap(Book, Field, Now);
+        Skater=Book; StartPlace=LastPosition=Here; Footsteps.Reset(); Leader.Reset(); Partner.Reset();
+        FRandomStream Tune(GetUniqueID());
+        Angle=Tune.FRandRange(0.f,6.28f); LapRadius=Tune.FRandRange(440.f,710.f);
+        DetourSide=Tune.RandRange(0,1)?1:-1; TurnRate=DetourSide*Tune.FRandRange(.25f,.39f);
+        NextLook=Now; NextMove=Now; NextCheck=Now+1.1; NextHop=Now+Tune.FRandRange(4.f,8.f);
+        NextPass=Now+Tune.FRandRange(.1f,.5f); NextRegroup=Now+5.;
     }
-    SkateLap(Book, Field, DeltaSeconds, Now);
-
-    ABWCharacter* Other = Partner.Get();
-    if (Now >= ChangePartnerAt || !CanReceivePass(Other,Student->House,Field))
+    Angle+=TurnRate*DeltaSeconds;
+    if (Now>=NextLook)
     {
-        Partner.Reset();
-        if (Now < NextPartnerCheck) return;
-        Other = NextPartner(Student->House, Field);
-        Partner = Other;
-        NextPartnerCheck = Now + .20;
-        ChangePartnerAt = Now + 5.5;
+        RememberReader(*Book,ChooseReader());
+        Partner=NearbyPartner(*Book,Student->House);
+        NextLook=Now+.27;
     }
-    if (!Other || Book->IsProtected()) return;
-
-    // An ink pass takes time to cross the circle. Aim at the spot the receiving
-    // cover will skate through; a small rhythmic wobble gives the passes character.
-    const FVector Eye = Book->GetPawnViewLocation();
-    const FVector Offset = Other->GetAimPoint()-Eye;
-    FVector Pace = Other->GetVelocity();
-    Pace.Z = 0;
-    const double FirstEstimate = Offset.Size()/ABWCharacter::BoltSpeed;
-    const double Travel = (Offset+Pace*FirstEstimate).Size()/ABWCharacter::BoltSpeed;
-    const FVector Wobble(0, FMath::Sin(Angle*3.0)*6.0, FMath::Cos(Angle*2.0)*4.0);
-    SetControlRotation((Offset + Pace*Travel + Wobble).Rotation());
-    if (Now >= NextPass)
+    const ABWCharacter* Reader=Leader.Get();
+    const FVector Center=Reader && Reader->IsInPlay()?Reader->GetActorLocation():StartPlace;
+    const double Distance=FVector::Dist2D(Here,Center);
+    if (Now>=NextMove)
     {
-        Book->TryFire();
-        NextPass = Now + ABWCharacter::FireInterval + .19 + Lane*.19;
+        const bool bNear=Distance<CircleDistance && HasOpenApproach(*Book,Center);
+        const FVector Goal=bNear ? Center+FVector(FMath::Cos(Angle)*LapRadius,FMath::Sin(Angle)*LapRadius,0)
+                                 : NextFootstep(*Book,Center);
+        PickTravelDirection(*Book,Goal);
+        NextMove=Now+.15;
+    }
+    Book->AddMovementInput(WalkDirection,Distance>CircleDistance?1.f:.68f);
+    if (Now>=NextCheck)
+    {
+        if (FVector::DistSquared2D(Here,LastPosition)<FMath::Square(22.)) { DetourSide*=-1; Angle+=.8; NextHop=Now; }
+        LastPosition=Here; NextCheck=Now+1.1;
+    }
+    if (Now>=NextHop && Book->GetCharacterMovement()->IsMovingOnGround())
+    {
+        Book->Jump(); NextHop=Now+6.+FMath::Abs(TurnRate)*4.;
+    }
+    else Book->StopJumping();
+
+    if (Reader && Distance>7500. && Now>=NextRegroup)
+    {
+        // Use a recent footprint roughly 12m back when available. Other readers
+        // and line of sight are checked again on the authoritative game mode.
+        FVector Return=Center;
+        for (int32 I=Footsteps.Num()-1; I>=0; --I)
+        {
+            const double Back=FVector::DistSquared2D(Footsteps[I],Center);
+            if (Back>FMath::Square(1800.)) break;
+            Return=Footsteps[I];
+            if (Back>FMath::Square(1100.)) break;
+        }
+        NextRegroup=Now+4.;
+        if (Match->RegroupMascot(Book,Return)) { Footsteps.Reset(); LastPosition=Book->GetActorLocation(); return; }
+    }
+    ABWCharacter* Other=Partner.Get();
+    if (!Other || !Other->IsInPlay() || Other->IsProtected() || !Book->CanCastInk())
+    {
+        if (!WalkDirection.IsNearlyZero()) SetControlRotation(WalkDirection.Rotation());
+        return;
+    }
+    const FVector Offset=Other->GetAimPoint()-Book->GetPawnViewLocation();
+    if (Offset.SizeSquared()>PassDistance*PassDistance) return;
+    FVector Pace=Other->GetVelocity(); Pace.Z=0;
+    const double Travel=(Offset+Pace*(Offset.Size()/ABWCharacter::BoltSpeed)).Size()/ABWCharacter::BoltSpeed;
+    const FVector Wobble(0,FMath::Sin(Angle*3.)*6.,FMath::Cos(Angle*2.)*4.);
+    SetControlRotation((Offset+Pace*Travel+Wobble).Rotation());
+    if (Now>=NextPass)
+    {
+        if (ClearForPass(*GetWorld(),*Book,*Other)) Book->TryFire();
+        NextPass=Now+ABWCharacter::FireInterval+.20;
     }
 }

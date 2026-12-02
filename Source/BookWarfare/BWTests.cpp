@@ -79,24 +79,26 @@ bool FBWBookLifeCycle::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBWVenueSchedule, "BookWarfare.Campus.FieldCircuit",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBWCampusLandmarks, "BookWarfare.Campus.LandmarkLookup",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FBWVenueSchedule::RunTest(const FString& Parameters)
+bool FBWCampusLandmarks::RunTest(const FString& Parameters)
 {
     const auto& Venues = ABWCampus::GetVenues();
-    TestTrue(TEXT("more than one playable field"), Venues.Num() > 1);
+    TestTrue(TEXT("multiple campus landmarks"), Venues.Num() > 1);
     TSet<FString> Names;
     for (int32 I = 0; I < Venues.Num(); ++I)
     {
         const auto& Venue = Venues[I];
-        TestTrue(TEXT("field has a name"), !Venue.Name.IsEmpty());
-        TestFalse(TEXT("distinct fields"), Names.Contains(Venue.Name));
+        TestTrue(TEXT("landmark has a name"), !Venue.Name.IsEmpty());
+        TestFalse(TEXT("distinct landmark names"), Names.Contains(Venue.Name));
         Names.Add(Venue.Name);
-        TestTrue(TEXT("enough room for team spawns"), Venue.Radius >= 500.f);
-        TestFalse(TEXT("valid spawn center"), Venue.Center.ContainsNaN());
-        TestEqual(TEXT("each field gets a round"), BWContest::Field(I + 1, Venues.Num()), I);
+        TestTrue(TEXT("certified clearing can accommodate books"), Venue.Radius >= 500.f);
+        TestFalse(TEXT("valid landmark center"), Venue.Center.ContainsNaN());
+        TestEqual(TEXT("standing on the landmark identifies it"),
+            ABWCampus::NearestLandmarkIndex(Venue.Center), I);
+        TestEqual(TEXT("standing just beside the landmark identifies it"),
+            ABWCampus::NearestLandmarkIndex(Venue.Center + FVector(120., -80., 92.)), I);
     }
-    TestEqual(TEXT("circuit repeats"), BWContest::Field(Venues.Num() + 1, Venues.Num()), 0);
     return true;
 }
 

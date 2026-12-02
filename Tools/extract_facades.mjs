@@ -4,7 +4,9 @@ import { readFileSync, writeFileSync, openSync, closeSync, writeSync, existsSync
 import { resolve, sep } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
-const [rootArg, outArg] = process.argv.slice(2);
+const [rootArg, outArg, uvOutput] = process.argv.slice(2);
+const uvFile = uvOutput ? openSync(uvOutput, 'w') : null;
+const uvBatch = uvOutput ? Buffer.alloc(24 * 8192) : null;
 const root = resolve(rootArg);
 const moduleAt = (name) => import(pathToFileURL(resolve(root, name)).href);
 const T = await moduleAt('vendor/three.module.min.js');
@@ -55,7 +57,10 @@ const file = openSync(outArg, 'w');
 const batch = Buffer.alloc(44 * 8192);
 let cursor = 0;
 function flush() {
-  if (cursor) writeSync(file, batch, 0, cursor);
+  if (cursor) {
+    writeSync(file, batch, 0, cursor);
+    if (uvBatch) writeSync(uvFile, uvBatch, 0, cursor / 44 * 24);
+  }
   cursor = 0;
 }
 function localFile(url) {
@@ -72,6 +77,28 @@ T.TextureLoader.prototype.load = function(url) {
   texture.userData.source = localFile(url).slice(root.length + 1);
   return texture;
 };
+// The surveyed east wing has an open street-to-court passage. The base city
+// shell supplies the carved exterior, while a non-blocking detail layer also
+// supplies its physical piers, gates, floor and soffit. Identify those
+// triangles from the source builder itself, independent of later facade edits.
+const matherEntryFaces = new Set();
+const faceKey = points => points.map(p => [p.x,p.y,p.z].map(v=>Math.round(v*1000)).join(',')).join('/');
+if (existsSync(resolve(root,'src/mather-entry.js'))) {
+  const {drawMatherEntry}=await moduleAt('src/mather-entry.js');
+  const {createElevationBatch,elevationFrame}=await moduleAt('src/house-upgrades.js');
+  const scene=new T.Scene();
+  const batch=createElevationBatch(T,scene,pathToFileURL(resolve(root,'assets/river-east-fronts')+'/'));
+  batch.setHouse('mather');
+  drawMatherEntry(batch,elevationFrame); batch.finish();
+  scene.traverse(mesh=>{
+    if (!mesh.isMesh) return;
+    const g=mesh.geometry, p=g.attributes.position, idx=g.index;
+    const end=Math.min(idx ? idx.count : p.count,g.drawRange.start+g.drawRange.count);
+    for(let i=g.drawRange.start;i+2<end;i+=3) {
+      matherEntryFaces.add(faceKey([0,1,2].map(j=>new T.Vector3().fromBufferAttribute(p,idx ? idx.getX(i+j) : i+j))));
+    }
+  });
+}
 function materialId(file, houseKey) {
   const key = houseKey + '|' + file;
   if (!names.has(key)) {
@@ -81,7 +108,7 @@ function materialId(file, houseKey) {
   }
   return names.get(key);
 }
-function writeFace(points, texture, rgb, flags, u, v) {
+function writeFace(points, texture, rgb, flags, u, v, coords) {
   if (cursor === batch.length) flush();
   let offset = cursor;
   for (const pt of points) {
@@ -92,6 +119,14 @@ function writeFace(points, texture, rgb, flags, u, v) {
   batch[cursor + 41] = flags;
   batch[cursor + 42] = Math.floor((u - Math.floor(u)) * 256);
   batch[cursor + 43] = Math.floor((1 - v - Math.floor(1-v)) * 256);
+  if (uvBatch) {
+    const base = cursor/44*24;
+    for (let j=0;j<3;j++) {
+      uvBatch.writeFloatLE(coords?.[j]?.x ?? 0, base+j*8);
+      // Unreal's V origin is the top edge of the texture.
+      uvBatch.writeFloatLE(1-(coords?.[j]?.y ?? 0), base+j*8+4);
+    }
+  }
   cursor += 44;
 }
 // A single solid colour per original clock sector would erase the hands.
@@ -106,7 +141,7 @@ function writeClockSector(points, uv, indices, texture, rgb) {
   }
   let emitted=0;
   function triangle(a,b,c) {
-    writeFace([a.p,b.p,c.p],texture,rgb,2,(a.uv.x+b.uv.x+c.uv.x)/3,(a.uv.y+b.uv.y+c.uv.y)/3);
+    writeFace([a.p,b.p,c.p],texture,rgb,2,(a.uv.x+b.uv.x+c.uv.x)/3,(a.uv.y+b.uv.y+c.uv.y)/3, [a.uv,b.uv,c.uv]);
     emitted++;
   }
   for (let half=0;half<2;half++) {
@@ -169,7 +204,9 @@ function exportScene(scene, layer, solid) {
     const g = mesh.geometry, p = g.attributes.position, uv = g.attributes.uv, vc = g.attributes.color;
     if (!p || Array.isArray(mesh.material)) return;
     const idx = g.index, count = idx ? idx.count : p.count;
-    const matFile = mesh.material.map?.userData.source ?? '';
+    const map=mesh.material.map;
+    if (uvBatch && map?.matrixAutoUpdate) map.updateMatrix();
+    const matFile = map?.userData.source ?? '';
     // A solid concrete return and a brick pier can have nearly the same value
     // in shade. Keep the authored House material name through palette reduction.
     const houseLayer = ['House architecture', 'Eastern river elevations', 'Western river elevations', 'Western house details'].includes(layer);
@@ -217,11 +254,18 @@ function exportScene(scene, layer, solid) {
           written += writeClockSector(vect, uv, [0,1,2].map(j=>idx ? idx.getX(i+j) : i+j), texId, rgb);
           continue;
         }
-        const blocking = (solid && area2 >= .72) || (replaced && nearReplacement(replaced,vect));
+        const passage = houseKey.startsWith('mather/') && vect[0].y<6 && matherEntryFaces.has(faceKey(vect));
+        const blocking = (solid && area2 >= .72) || (replaced && nearReplacement(replaced,vect)) || passage;
         // Small UV patches on a registered photo are particular lights, returns
         // or brick piers. Keep their local colours when the world face is large.
         const localPatch = houseLayer && matFile && uv && uMax-uMin < .65 && vMax-vMin < .8;
-        writeFace(vect, texId, rgb, (blocking ? 1 : 0) | (localPatch ? 2 : 0), U/3, V/3);
+        const coords = uvBatch && matFile && uv ? [0,1,2].map(j => {
+          const n = idx ? idx.getX(i+j) : i+j;
+          const st=new T.Vector2(uv.getX(n),uv.getY(n)).applyMatrix3(map.matrix);
+          if (!map.flipY) st.y=1-st.y;
+          return st;
+        }) : null;
+        writeFace(vect, texId, rgb, (blocking ? 1 : 0) | (localPatch ? 2 : 0), U/3, V/3, coords);
         written++;
       }
     }
@@ -257,6 +301,7 @@ await layer('Harvard Square', 'square-landmarks', 'addSquareLandmarks', true);
 await layer('Measured roof forms', 'lidar-roof-forms', 'addLidarRoofForms');
 flush();
 closeSync(file);
+if (uvFile !== null) closeSync(uvFile);
 closeSync(apertureFile);
 console.error(paneCount + " source-registered windows");
 writeFileSync(outArg + '.json', JSON.stringify({materials, houseKeys, totals}));

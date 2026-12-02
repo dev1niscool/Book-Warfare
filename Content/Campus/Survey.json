@@ -1,5 +1,5 @@
 {
-  "source_revision": "ac999a0fdb13f481cf12efcc0429fded90c7ede3",
+  "source_revision": "caeaf6cbbaa25d877d2d555f28ed6e48f637989a",
   "source_footprints": 2766,
   "source_3d_mesh_records": 2739,
   "source_3d_triangles": 317321,
@@ -11,11 +11,11 @@
   "osm_lawns": 477,
   "source_texture_swatches": 263,
   "architecture_layers": {
-    "Campus architecture": 545936,
+    "Campus architecture": 545950,
     "Yard monuments": 13453,
     "House architecture": 54304,
     "Western river elevations": 31197,
-    "Eastern river elevations": 67209,
+    "Eastern river elevations": 68234,
     "Western house details": 22612,
     "Corridor landmarks": 9014,
     "Clubhouse exteriors": 12297,
@@ -27,19 +27,19 @@
     "Measured roof forms": 100
   },
   "mather_material_triangles": {
-    "concrete": 3050,
-    "glass": 2040,
-    "joinery": 12458,
+    "concrete": 3395,
+    "glass": 2056,
+    "joinery": 13112,
     "exposed aggregate": 4402,
     "brick": 1272
   },
   "source_registered_window_positions": 39109,
   "trees": 8210,
   "tiles": 120,
-  "visible_triangles": 1354321,
-  "collision_triangles": 356491,
-  "bytes": 21747416,
-  "sha256": "331389c4a3d6381abd265b3d06aa33c24942498fa2922fc45360606148b6c1c6",
+  "visible_triangles": 1355360,
+  "collision_triangles": 357341,
+  "bytes": 21769990,
+  "sha256": "9ccd28c00635f75f48abee41faa2fea4ed4659c5d50449dc84f0c3ba41191177",
   "venues": [
     {
       "name": "Tercentenary Theatre",

@@ -20,6 +20,10 @@
 #include "SocketSubsystem.h"
 #include "TimerManager.h"
 #if !UE_BUILD_SHIPPING
+#include "BWCharacter.h"
+#include "BWInkBolt.h"
+#include "EngineUtils.h"
+#include "InputCoreTypes.h"
 #include "HAL/FileManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -87,7 +91,7 @@ void ABWPlayerController::SyncLobbyScreen()
         if (Phase == 3) UE_LOG(LogTemp, Display, TEXT("BookWarfare: local duel field active"));
         if (Phase == 4) UE_LOG(LogTemp, Display, TEXT("BookWarfare: local duel loading campus"));
     }
-    if (bLoadingDuel) PollDuelSurvey(State->PreparingCampus.Get());
+    if (bLoadingDuel) PollDuelSurvey(State->PreparingCampus.Get(), State->DuelLoadSerial);
     else ReportedDuelSurvey.Reset();
     if (State->bLobby)
     {
@@ -100,24 +104,25 @@ void ABWPlayerController::SyncLobbyScreen()
         SetMenuPage(EBWMenuPage::Closed);
     }
 #if !UE_BUILD_SHIPPING
-    if (State->bDuel && !SmokeControlFile.IsEmpty()) PollDuelSmokeControl();
+    if (!SmokeControlFile.IsEmpty()) PollDuelSmokeControl();
 #endif
 }
 
-void ABWPlayerController::PollDuelSurvey(ABWCampus* Campus)
+void ABWPlayerController::PollDuelSurvey(ABWCampus* Campus, int32 LoadSerial)
 {
     // The preparation flag can arrive before its actor reference resolves.
-    if (!IsValid(Campus) || Campus->IsActorBeingDestroyed() || ReportedDuelSurvey.Get() == Campus) return;
+    if (!IsValid(Campus) || Campus->IsActorBeingDestroyed() || (ReportedDuelSurvey.Get() == Campus && ReportedLoadSerial == LoadSerial)) return;
     const bool bLoaded = Campus->IsSurveyReady();
     if (!bLoaded && !Campus->HasSurveyFailed()) return;
     ReportedDuelSurvey = Campus;
+    ReportedLoadSerial = LoadSerial;
     UE_LOG(LogTemp, Display, TEXT("BookWarfare: local duel survey reported %s"), bLoaded ? TEXT("ready") : TEXT("failed"));
-    ServerReportDuelSurvey(Campus, bLoaded);
+    ServerReportDuelSurvey(Campus, LoadSerial, bLoaded);
 }
 
-void ABWPlayerController::ServerReportDuelSurvey_Implementation(ABWCampus* Campus, bool bLoaded)
+void ABWPlayerController::ServerReportDuelSurvey_Implementation(ABWCampus* Campus, int32 LoadSerial, bool bLoaded)
 {
-    if (auto* Mode = GetWorld()->GetAuthGameMode<ABWGameMode>()) Mode->ReportDuelSurvey(this, Campus, bLoaded);
+    if (auto* Mode = GetWorld()->GetAuthGameMode<ABWGameMode>()) Mode->ReportDuelSurvey(this, Campus, LoadSerial, bLoaded);
 }
 
 void ABWPlayerController::OpenFieldMenu()
@@ -228,18 +233,6 @@ void ABWPlayerController::ServerSetLobbyReady_Implementation(bool bReady)
     if (auto* Mode = GetWorld()->GetAuthGameMode<ABWGameMode>()) Mode->SetLobbyReady(this, bReady);
 }
 
-void ABWPlayerController::ChangeDuelVenue(int32 Direction)
-{
-    const auto* State = GetWorld()->GetGameState<ABWGameState>();
-    if (HasAuthority() && State && !State->bPreparingDuel && CurrentPage == EBWMenuPage::Room && !bTravelPending)
-        ServerSelectDuelVenue(Direction);
-}
-
-void ABWPlayerController::ServerSelectDuelVenue_Implementation(int32 Direction)
-{
-    if (!IsLocalController() || (Direction != -1 && Direction != 1)) return;
-    if (auto* Mode = GetWorld()->GetAuthGameMode<ABWGameMode>()) Mode->SelectDuelVenue(this, Direction);
-}
 
 void ABWPlayerController::QuitGame()
 {
@@ -329,22 +322,115 @@ void ABWPlayerController::TravelFailed(UWorld* FailedWorld, ETravelFailure::Type
 void ABWPlayerController::PollDuelSmokeControl()
 {
     const int64 Bytes = IFileManager::Get().FileSize(*SmokeControlFile);
-    if (Bytes < 4 || Bytes > 32) return;
-    FString Command;
-    if (!FFileHelper::LoadFileToString(Command, *SmokeControlFile)) return;
-    Command.TrimStartAndEndInline();
-    if (Command == LastSmokeCommand) return;
+    if (Bytes < 4 || Bytes > 64) return;
+    FString Request;
+    if (!FFileHelper::LoadFileToString(Request, *SmokeControlFile)) return;
+    Request.TrimStartAndEndInline();
+    if (Request == LastSmokeCommand) return;
+    int32 Separator = INDEX_NONE;
+    const FString Command = Request.FindChar(' ', Separator) ? Request.Left(Separator) : Request;
     if (Command == TEXT("leave"))
     {
-        LastSmokeCommand = Command;
+        LastSmokeCommand = Request;
         ReturnToFront();
         return;
     }
+
     const auto* State = GetWorld()->GetGameState<ABWGameState>();
-    if ((Command != TEXT("ready") && Command != TEXT("unready")) || !State || !State->bDuel || !State->bLobby || State->bPreparingDuel) return;
-    const auto* Local = GetPlayerState<ABWPlayerState>();
-    if (!Local || Local->House == INDEX_NONE) return;
-    LastSmokeCommand = Command;
-    ServerSetLobbyReady(Command == TEXT("ready"));
+    if (Command == TEXT("practice") && State && !State->bDuel && State->bLobby &&
+        GetNetMode() == NM_Standalone && CurrentPage == EBWMenuPage::Front && Menu.IsValid())
+    {
+        LastSmokeCommand = Request;
+        UE_LOG(LogTemp, Display, TEXT("BookWarfare smoke: starting practice from the front menu"));
+        PracticeDuel();
+        return;
+    }
+    if (!State || !State->bDuel) return;
+    if (Command == TEXT("ready") || Command == TEXT("unready"))
+    {
+        const auto* Local = GetPlayerState<ABWPlayerState>();
+        if (!State->bLobby || State->bPreparingDuel || !Local || Local->House == INDEX_NONE) return;
+        LastSmokeCommand = Request;
+        ServerSetLobbyReady(Command == TEXT("ready"));
+        return;
+    }
+
+    auto* Book = Cast<ABWCharacter>(GetPawn());
+    if (!Book || State->bLobby || State->bIntermission || !Book->IsInPlay() || IsFieldMenuOpen()) return;
+    if (Command == TEXT("ride") || Command == TEXT("walk"))
+    {
+        LastSmokeCommand = Request;
+        if (Book->IsRidingScooter() != (Command == TEXT("ride"))) Book->ToggleScooter();
+        return;
+    }
+    if (Command == TEXT("track-peer") || Command == TEXT("peer-moved"))
+    {
+        for (TActorIterator<ABWCharacter> It(GetWorld()); It; ++It)
+        {
+            if (*It == Book || !It->IsInPlay() || !It->IsRidingScooter()) continue;
+            if (Command == TEXT("track-peer"))
+            {
+                SmokeTrackedRider = *It;
+                SmokeRiderStart = It->GetActorLocation();
+                UE_LOG(LogTemp, Display, TEXT("BookWarfare smoke: tracking remote rider"));
+            }
+            else
+            {
+                if (SmokeTrackedRider.Get() != *It ||
+                    FVector::DistSquared2D(SmokeRiderStart, It->GetActorLocation()) < FMath::Square(100.)) continue;
+                UE_LOG(LogTemp, Display, TEXT("BookWarfare smoke: remote rider traveled one metre"));
+                SmokeTrackedRider.Reset();
+            }
+            LastSmokeCommand = Request;
+            return;
+        }
+        return;
+    }
+    if (Command == TEXT("drive") && Book->IsRidingScooter())
+    {
+        LastSmokeCommand = Request;
+        const auto ForwardKey = [this](EInputEvent Event)
+        {
+            const FInputKeyParams Input(EKeys::W, Event, Event == IE_Pressed ? 1. : 0., false,
+                FInputDeviceId::CreateFromInternalId(0));
+            InputKey(Input);
+        };
+        ForwardKey(IE_Pressed);
+        FTimerHandle Release;
+        GetWorldTimerManager().SetTimer(Release,
+            FTimerDelegate::CreateWeakLambda(this, [ForwardKey]() { ForwardKey(IE_Released); }), .65f, false);
+        return;
+    }
+    if (Command == TEXT("cast") && HasAuthority())
+    {
+        // Count only this host's bolts. TryFire is the ordinary fire action.
+        const auto OwnedBolts = [this, Book]()
+        {
+            int32 Count = 0;
+            for (TActorIterator<ABWInkBolt> It(GetWorld()); It; ++It)
+                if (It->GetInstigator() == Book) ++Count;
+            return Count;
+        };
+        LastSmokeCommand = Request;
+        const int32 Before = OwnedBolts();
+        Book->TryFire();
+        UE_LOG(LogTemp, Display, TEXT("BookWarfare smoke: cast created %d bolt(s)"), OwnedBolts() - Before);
+        return;
+    }
+    if (Command == TEXT("self-ride") || Command == TEXT("self-walk") ||
+        Command == TEXT("peer-ride") || Command == TEXT("peer-walk"))
+    {
+        const bool bWantSelf = Command.StartsWith(TEXT("self"));
+        const bool bWantRide = Command.EndsWith(TEXT("ride"));
+        for (TActorIterator<ABWCharacter> It(GetWorld()); It; ++It)
+        {
+            if ((*It == Book) != bWantSelf || !It->IsInPlay() || It->IsProtected() ||
+                It->IsRidingScooter() != bWantRide || It->CanCastInk() == bWantRide) continue;
+            LastSmokeCommand = Request;
+            UE_LOG(LogTemp, Display, TEXT("BookWarfare smoke: observed %s, casting %s"), *Command,
+                bWantRide ? TEXT("blocked") : TEXT("enabled"));
+            return;
+        }
+    }
 }
 #endif

@@ -5,7 +5,6 @@
 #include "BWBotController.generated.h"
 
 class ABWCharacter;
-struct FBWVenue;
 
 UCLASS()
 class BOOKWARFARE_API ABWBotController : public AAIController
@@ -16,22 +15,21 @@ public:
     virtual void Tick(float DeltaSeconds) override;
 
 private:
-    void StartLap(ABWCharacter* Book, const FBWVenue& Field, double Now);
-    void SkateLap(ABWCharacter* Book, const FBWVenue& Field, float DeltaSeconds, double Now);
-    ABWCharacter* NextPartner(int32 House, const FBWVenue& Field);
+    ABWCharacter* ChooseReader() const;
+    ABWCharacter* NearbyPartner(const ABWCharacter& Book, int32 House) const;
+    bool HasOpenApproach(const ABWCharacter& Book, const FVector& Point) const;
+    void PickTravelDirection(ABWCharacter& Book, const FVector& Goal);
+    void RememberReader(const ABWCharacter& Book, ABWCharacter* Reader);
+    FVector NextFootstep(const ABWCharacter& Book, const FVector& Reader);
 
     TWeakObjectPtr<ABWCharacter> Skater;
+    TWeakObjectPtr<ABWCharacter> Leader;
     TWeakObjectPtr<ABWCharacter> Partner;
-    FVector LastPosition = FVector::ZeroVector;
-    double Angle = 0;
-    double TurnRate = .32;
-    double Lane = .5;
-    double NextCheck = 0;
-    double NextPass = 0;
-    double NextHop = 0;
-    double NextPartnerCheck = 0;
-    double ChangePartnerAt = 0;
-    int32 PartnerIndex = 0;
-    int32 VenueIndex = INDEX_NONE;
-    int32 RoundNumber = INDEX_NONE;
+    TArray<FVector> Footsteps;
+    FVector StartPlace=FVector::ZeroVector;
+    FVector LastPosition=FVector::ZeroVector;
+    FVector WalkDirection=FVector::ZeroVector;
+    double Angle=0, TurnRate=.31, LapRadius=580;
+    double NextLook=0, NextMove=0, NextPass=0, NextHop=0, NextCheck=0, NextRegroup=0;
+    int32 DetourSide=1;
 };

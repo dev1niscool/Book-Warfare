@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/NetSerialization.h"
 #include "GameFramework/Character.h"
+#include "BWTravelRules.h"
 #include "BWCharacter.generated.h"
 
 class UCameraComponent;
@@ -22,10 +23,15 @@ public:
     static constexpr float BoltLifetime = 2.4f;
     static constexpr float CastRange = BoltSpeed * BoltLifetime;
     static constexpr float FireInterval = .38f;
+    static constexpr float ScooterSpeed = 1600.f;
 
     void TryFire();
-    bool IsInPlay() const { return (DuelFlags & 1) != 0; }
-    bool IsProtected() const { return (DuelFlags & 2) != 0; }
+    bool IsInPlay() const { return (DuelFlags & BWTravel::Active) != 0; }
+    bool IsProtected() const { return (DuelFlags & BWTravel::Protected) != 0; }
+    bool IsRidingScooter() const { return (DuelFlags & BWTravel::Riding) != 0; }
+    bool CanCastInk() const { return BWTravel::CanCast(DuelFlags); }
+    void ToggleScooter();
+    void SetRidingScooter(bool bRide);
     void SetDuelState(bool bActive, bool bProtected);
     FVector GetAimPoint() const;
     void PlayInkCue(FVector Where, EBWInkCue Cue);
@@ -36,6 +42,7 @@ public:
 
 protected:
     virtual void BeginPlay() override;
+    virtual void UnPossessed() override;
 
 private:
     void MoveForward(float Axis);
@@ -43,12 +50,15 @@ private:
     void BeginSprint();
     void EndSprint();
     void SetSprint(bool bSprint);
+    void ApplyTravelMode();
     void BeginCasting();
     void EndCasting();
     void CastInk(const FVector& Direction);
     void UpdateAppearance();
 
     UFUNCTION(Server, Reliable) void ServerSetSprint(bool bSprint);
+    UFUNCTION(Server, Reliable) void ServerToggleScooter();
+    UFUNCTION(Client, Reliable) void ClientAcknowledgeScooter();
     UFUNCTION(Server, Unreliable) void ServerTryFire(FVector_NetQuantizeNormal Direction);
     UFUNCTION(NetMulticast, Unreliable) void MulticastInkCue(FVector_NetQuantize Where, uint8 Cue, uint8 House);
     UFUNCTION() void OnRep_DuelState();
@@ -57,6 +67,9 @@ private:
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
     UPROPERTY() TObjectPtr<USphereComponent> BookTarget;
     UPROPERTY() TObjectPtr<USceneComponent> Quill;
+    UPROPERTY() TObjectPtr<USceneComponent> Scooter;
+    UPROPERTY() TObjectPtr<USceneComponent> FrontWheel;
+    UPROPERTY() TObjectPtr<USceneComponent> RearWheel;
     UPROPERTY() TObjectPtr<USceneComponent> Book;
     UPROPERTY() TObjectPtr<USceneComponent> LeftLeaf;
     UPROPERTY() TObjectPtr<USceneComponent> RightLeaf;
@@ -69,6 +82,9 @@ private:
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> RiverSeal;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> QuadSeal;
     bool bHoldingFire = false;
+    bool bSprinting = false;
+    bool bScooterInputPending = false;
+    float WheelPitch = 0.f;
     int32 PaintedHouse = INDEX_NONE;
     int32 VisibleTabs = INDEX_NONE;
     bool bPaintedWard = false;

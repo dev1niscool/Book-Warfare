@@ -23,13 +23,14 @@ public:
     virtual APlayerController* Login(UPlayer* NewPlayer, ENetRole InRemoteRole, const FString& Portal,
         const FString& Options, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
     void SetLobbyReady(APlayerController* Player, bool bReady);
-    void ReportDuelSurvey(APlayerController* Player, ABWCampus* Campus, bool bLoaded);
-    void SelectDuelVenue(APlayerController* Player, int32 Direction);
+    void ReportDuelSurvey(APlayerController* Player, ABWCampus* Campus, int32 LoadSerial, bool bLoaded);
     virtual void RestartPlayer(AController* Player) override;
     virtual void PostLogin(APlayerController* NewPlayer) override;
     virtual void Logout(AController* Exiting) override;
     bool HitBook(ABWCharacter* Shooter, ABWCharacter* Target);
     bool IsPlayActive() const;
+    bool FindCampusArrival(const FVector& NearLocation, AActor* Ignore, FTransform& Out);
+    bool RegroupMascot(ABWCharacter* Book, const FVector& NearLocation);
 
 private:
     UPROPERTY() TObjectPtr<ABWCampus> ActiveCampus;
@@ -39,7 +40,7 @@ private:
     bool IsDuelPlaylist() const;
     bool LoadCampus();
     FString DuelJoinError() const;
-    void OpenDuelLobby(const FString& Notice, AController* Leaving = nullptr);
+    void OpenDuelLobby(const FString& Notice, AController* Leaving = nullptr, bool bDiscardSurvey = false);
     void RefreshDuelLobby(AController* Leaving = nullptr);
     void FinishDuelPreparation(int32 Humans, int32 Bots);
     TSet<TWeakObjectPtr<APlayerController>> ConfirmedDuelPlayers;
@@ -57,7 +58,7 @@ private:
     void StartRound();
     void EndRound();
     void Refresh();
-    FTransform NextStart();
-    void PlaceOnField(ABWCharacter* Book);
-    void OpenEdition(ABWCharacter* Book);
+    FVector ArrivalFocus(AController* Reader) const;
+    bool PlaceOnCampus(ABWCharacter* Book);
+    void OpenEdition(ABWCharacter* Book, bool bFreshArrival = true);
 };

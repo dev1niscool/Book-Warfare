@@ -1,5 +1,7 @@
 #include "BWCampus.h"
 #include "BWCampusFixtures.h"
+#include "BWCampusSurfaces.h"
+#include "BWCampusFoliage.h"
 
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -83,7 +85,7 @@ namespace
     struct FPackedVertex { int32 X, Y, Z; uint32 Normal; };
     static_assert(sizeof(FPackedVertex) == 16);
     bool MakeSection(FProcMeshSection& Section, const uint8* Vertices, uint32 VertexCount,
-                     const uint8* Indices, uint32 IndexCount, bool bCollision)
+                     const uint8* Indices, uint32 IndexCount, bool bCollision, uint32 MaterialId)
     {
         Section.bEnableCollision = bCollision;
         Section.bSectionVisible = !bCollision;
@@ -103,6 +105,7 @@ namespace
                 V.Tangent = FProcMeshTangent(FMath::Abs(V.Normal.Z) > .97 ? FVector::ForwardVector :
                                               FVector::CrossProduct(FVector::UpVector, V.Normal).GetSafeNormal(), false);
             }
+            if (!bCollision) FBWCampusSurfaces::ProjectUV(V,MaterialId);
             Section.SectionLocalBox += V.Position;
             Section.ProcVertexBuffer[I] = V;
         }
@@ -113,7 +116,7 @@ namespace
     }
 
     bool ReadTile(FSurveyReader& Reader, ABWCampus* Campus, const TArray<UMaterialInterface*>& Materials,
-                  bool bCollisionOnly, TArray<UActorComponent*>& Created)
+                  const FBWCampusSurfaces& Surfaces, bool bCollisionOnly, TArray<UActorComponent*>& Created)
     {
         const int32 X = Reader.Value<int32>();
         const int32 Y = Reader.Value<int32>();
@@ -132,6 +135,7 @@ namespace
         Tile->SetCollisionProfileName(TEXT("BlockAll"));
         int32 SectionIndex = 0;
         bool bAnyCollision = false;
+        TMap<int32,FProcMeshSection> PhotoSections;
         for (uint32 I = 0; I < GroupCount; ++I)
         {
             const uint32 Material = Reader.Value<uint32>();
@@ -146,11 +150,20 @@ namespace
             if (bCollisionOnly && !bCollision) continue;
 
             FProcMeshSection Section;
-            if (!MakeSection(Section, Vertices, VertexCount, Indices, IndexCount, bCollision)) return false;
+            if (!MakeSection(Section, Vertices, VertexCount, Indices, IndexCount, bCollision, Material)) return false;
+            if (!bCollision && !Surfaces.MovePhotographedFaces(X,Y,Material,Section,PhotoSections)) return false;
+            if (Section.ProcIndexBuffer.IsEmpty()) continue;
             Tile->SetProcMeshSection(SectionIndex, Section);
             if (!bCollision) Tile->SetMaterial(SectionIndex, Materials[Material]);
             bAnyCollision |= bCollision;
             ++SectionIndex;
+        }
+        for (auto& Entry:PhotoSections)
+        {
+            Entry.Value.bEnableCollision=false;
+            Entry.Value.bSectionVisible=true;
+            Tile->SetProcMeshSection(SectionIndex,Entry.Value);
+            Tile->SetMaterial(SectionIndex++,Surfaces.GetPhotoMaterial(Entry.Key));
         }
         if (!bAnyCollision) Tile->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Tile->RegisterComponent();
@@ -164,8 +177,9 @@ namespace
         // before any tree instances are registered.
         if (!Reader.HasExactly(int64(TreeCount)*16)) return false;
 
-        // Inventory trunks, broadleaf crown clusters and conifers each use one spatial
-        // instance hierarchy. Side lobes share meshes and transforms are uploaded in bulk.
+        FBWCampusFoliage SurveyCanopy;
+        const bool bDetailed = bRender && SurveyCanopy.Load(TreeCount);
+        // Older or partially built content can still render the basic-shape canopy.
         constexpr int32 Kinds = 6;
         TArray<FTransform> Transforms[Kinds];
         for (uint32 I = 0; I < TreeCount; ++I)
@@ -179,6 +193,11 @@ namespace
             const uint8 Seed = Reader.Value<uint8>();
             if (Kind > 4 || Height < 150 || Height >= 7000 || Radius < 25 || Radius >= 3500 || !Trunk) return false;
             if (!bRender) continue;
+            if (bDetailed)
+            {
+                SurveyCanopy.Add(I,X,Y,Height,Radius,Trunk,Kind,Seed);
+                continue;
+            }
 
             const FVector Root(X,Y,0);
             const double Angle = Seed * (2.0 * PI / 256.0);
@@ -205,6 +224,12 @@ namespace
             }
         }
         if (!bRender) return true;
+        if (bDetailed)
+        {
+            SurveyCanopy.Register(*Campus);
+            return true;
+        }
+        UE_LOG(LogBWCampus, Warning, TEXT("Photographic foliage assets unavailable; using basic engine shapes."));
         const FColor Colors[Kinds] = {
             FColor(101,77,58), FColor(90,127,86), FColor(115,141,90),
             FColor(103,136,95), FColor(126,146,91), FColor(70,106,88)
@@ -263,6 +288,8 @@ ABWCampus::ABWCampus()
     Sun->SetLightColor(FLinearColor(1.f,.92f,.80f));
     Sun->bAtmosphereSunLight = true;
     Sun->DynamicShadowDistanceMovableLight = 18000.f;
+    Sun->ContactShadowLengthInWS = true;
+    Sun->ContactShadowLength = 18.f;
 
     auto* Atmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("ClearSky"));
     Atmosphere->SetupAttachment(Origin);
@@ -323,6 +350,12 @@ void ABWCampus::BeginPlay()
         Failure(TEXT("Invalid campus survey inventory."));
         return;
     }
+    FBWCampusSurfaces Surfaces;
+    if (bRender && !Surfaces.Load(this,Raw))
+    {
+        Failure(TEXT("Could not load the native campus surface registration or cooked material assets."));
+        return;
+    }
     TArray<UMaterialInterface*> Materials;
     for (uint32 I = 0; I < ColorCount; ++I)
     {
@@ -332,11 +365,20 @@ void ABWCampus::BeginPlay()
             Failure(TEXT("Invalid campus colour palette."));
             return;
         }
-        Materials.Add(bRender ? Paint(this,SurveyMaterial,FColor(RGBA[0],RGBA[1],RGBA[2])) : nullptr);
+        UMaterialInterface* Material=bRender ? Surfaces.PaletteMaterial(this,I,FColor(RGBA[0],RGBA[1],RGBA[2])) : nullptr;
+        if (bRender && !Material) { Failure(TEXT("A required native campus material map is missing.")); return; }
+        Materials.Add(Material);
     }
-    if (bRender) SurveyGround->SetMaterial(0,Paint(this,SurveyMaterial,FColor(144,145,111)));
+    if (bRender)
+    {
+        auto* Ground=Surfaces.PaletteMaterial(this,20,FColor(144,145,111));
+        if (!Ground) { Failure(TEXT("The native ground material is missing.")); return; }
+        const FVector Bounds=SurveyGround->GetRelativeScale3D();
+        Ground->SetVectorParameterValue(TEXT("UVScale"),FLinearColor(Bounds.X*100.f/210.f,Bounds.Y*100.f/210.f,0,0));
+        SurveyGround->SetMaterial(0,Ground);
+    }
     bool bGood = true;
-    for (uint32 I = 0; I < TileCount && bGood; ++I) bGood = ReadTile(Reader,this,Materials,!bRender,Created);
+    for (uint32 I = 0; I < TileCount && bGood; ++I) bGood = ReadTile(Reader,this,Materials,Surfaces,!bRender,Created);
     if (!bGood || !ReadTrees(Reader,TreeCount,bRender,this,TreeStem,TreeCrown,Evergreen,SurveyMaterial))
     {
         Failure(TEXT("Invalid packed campus mesh."));
@@ -350,6 +392,19 @@ void ABWCampus::BeginPlay()
         Daylight->RecaptureSky();
     }
     SurveyState = ESurveyState::Ready;
-    UE_LOG(LogBWCampus, Display, TEXT("Campus survey ready: %u tiles, %u source building footprints, %u trees, %d fields."),
+    UE_LOG(LogBWCampus, Display, TEXT("Campus survey ready: %u tiles, %u source building footprints, %u trees, %d campus landmarks."),
            TileCount, FootprintCount, TreeCount, GetVenues().Num());
+}
+
+int32 ABWCampus::NearestLandmarkIndex(const FVector& Location)
+{
+    const TArray<FBWVenue>& Landmarks = GetVenues();
+    int32 Nearest = INDEX_NONE;
+    double Best = TNumericLimits<double>::Max();
+    for (int32 I = 0; I < Landmarks.Num(); ++I)
+    {
+        const double Distance = FVector::DistSquared2D(Location, Landmarks[I].Center);
+        if (Distance < Best) { Nearest = I; Best = Distance; }
+    }
+    return Nearest;
 }

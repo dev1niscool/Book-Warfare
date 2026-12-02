@@ -84,6 +84,9 @@ mkdir -p -- "$automation"
 printf 'Building BookWarfareEditor. Output directory: %s\n' "$output"
 bash "$build" BookWarfareEditor Linux Development "-Project=$project" -WaitMutex -NoHotReloadFromIDE
 
+printf 'Preparing native campus materials and foliage for cooking.\n'
+timeout --kill-after=15s 30m "$editor" "$project" -run=pythonscript "-script=$project_dir/Scripts/build_campus_materials.py" -unattended -nullrhi -nosound -nopause -NoP4 "-AbsLog=$reports/Materials.log"
+
 printf 'Running BookWarfare automation tests under NullRHI. Editor log: %s\n' "$automation/Editor.log"
 timeout --kill-after=15s 30m "$editor" "$project" -unattended -nullrhi -nosound -nosplash -nopause -NoP4 \
     '-ExecCmds=Automation RunTests BookWarfare' '-TestExit=Automation Test Queue Empty' \
@@ -110,6 +113,9 @@ printf 'Cooking, staging and packaging Linux Development.\n'
 bash "$uat" BuildCookRun "-project=$project" -platform=Linux -clientconfig=Development \
     -build -cook -stage -pak -package -archive "-archivedirectory=$output" -unattended -nop4 -utf8output
 package="$output/Linux"
+mkdir -p -- "$package/Credits"
+cp -- "$project_dir/Content/Campus/SurfaceSources.json" "$package/Credits/PhotographicSurfaces.json"
+cp -- "$project_dir/Art/CampusSurfaces/Foliage/SOURCES.md" "$package/Credits/Foliage.md"
 launcher="$package/BookWarfare.sh"
 [[ -x $launcher ]] || fail "Missing executable package launcher: $launcher"
 if [[ ! -x "$package/BookWarfare/Binaries/Linux/BookWarfare" && ! -x "$package/BookWarfare/Binaries/Linux/BookWarfare-Linux-Development" ]]; then

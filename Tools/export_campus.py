@@ -148,7 +148,7 @@ def verify():
           f"{trees:,} trees, and {len(VENUES)} certified clearings.")
 
 
-def bake(source, faces_path):
+def bake(source, faces_path, native_surface_writer=None):
     import numpy as np
     import shapely
     from PIL import Image
@@ -398,6 +398,8 @@ def bake(source, faces_path):
     key=((tile[:,0]+128)*256+tile[:,1]+128)*256+mat
     ids=np.argsort(key,kind='stable')
     groups=np.split(ids,np.flatnonzero(np.diff(key[ids]))+1)
+    if native_surface_writer is not None:
+        native_surface_writer(faces, info, keep, groups, tile, mat)
     chunks={}
     for ids in groups:
         loc=tuple(int(i) for i in tile[ids[0]])

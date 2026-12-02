@@ -15,7 +15,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Validate Unreal configuration, inputs and campus payload
-        run: python3 Tools/verify_source.py
+        run: |
+          python3 Tools/verify_source.py
+          python3 Tools/export_native_surfaces.py --verify
+          python3 Tests/check_mather_passage.py
       - name: Check Linux build launcher
         run: |
           bash -n Build-Linux.sh
@@ -24,6 +27,8 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Wpedantic Tests/ContestRules.cpp -o "$RUNNER_TEMP/contest-rules"
           "$RUNNER_TEMP/contest-rules"
+          g++ -std=c++17 -Wall -Wextra -Wpedantic Tests/TravelRules.cpp -o "$RUNNER_TEMP/travel-rules"
+          "$RUNNER_TEMP/travel-rules"
       - name: Compile and run the duel lobby tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Wpedantic Tests/DuelRules.cpp -o "$RUNNER_TEMP/duel-rules"

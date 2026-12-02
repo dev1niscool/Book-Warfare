@@ -29,7 +29,6 @@ private:
     TSharedRef<SWidget> JoinRow();
     TSharedRef<SWidget> ShareRow();
     TSharedRef<SWidget> Button(const FString& Caption, void (ABWPlayerController::*Action)(), bool bPrimary = false, bool bFocus = false);
-    TSharedRef<SWidget> VenueButton(int32 Direction);
     const ABWGameState* Match() const;
     const ABWPlayerState* Occupant(int32 House) const;
     FText ReadinessText() const;

@@ -15,7 +15,7 @@ const glassIds = new Set([11,12,39,40,41]);
 // Frame centres and test rays from the simulator's photographed Mather elevations.
 const matherProbes = [
   ['Flagg accessory',126.425,351.19,0,1,0,1.25,concreteIds],
-  ['Cowperthwaite accessory',142.15,253.15,.34,-.94,0,1.25,concreteIds],
+  ['Cowperthwaite glazed booth',142.15,253.15,.34,-.94,.45,1.25,glassIds],
   ['west dining end',95.525,333.08,-.943,-.334,0,3.2,brickIds],
   ['dining-hall glazing',110.37,346.2,-.336,.942,.65,4.1,glassIds],
   ['dining-hall base',110.37,346.2,-.336,.942,-.52,.13,concreteIds],
@@ -233,4 +233,24 @@ test('both Lowell stairs, the west ramp and the arch landing have surveyed playa
     assert.ok(Math.abs(native.floors[i]-expected)<.024, 'native floor at '+[x,z]+' is '+native.floors[i]);
     assert.equal(campus.canMove(x,z,browserFloor,.24),true,'headroom at '+[x,z]);
   }
+});
+
+test('Mather entry admits a standing player from Cowperthwaite Street to the planted court', () => {
+  const campus=decodeCampusCollision(new Uint8Array(inflateSync(asset('collision.bc'))));
+  const length=Math.hypot(35.16,12.59), tx=35.16/length, tz=12.59/length;
+  const at=(u,d)=>[124.79+tx*u-tz*d,248.76+tz*u+tx*d];
+  const waypoints=[at(21.55,-5.8),at(21.55,20),[142.9,297.8]];
+  let h=0;
+  for (let i=1;i<waypoints.length;i++) {
+    const [x,z]=waypoints[i-1], dx=waypoints[i][0]-x, dz=waypoints[i][1]-z;
+    const n=Math.ceil(Math.hypot(dx,dz)/.12);
+    for (let j=0;j<=n;j++) {
+      const east=x+dx*j/n, south=z+dz*j/n;
+      h=campus.groundAt(east,south,h);
+      assert.ok(campus.canMove(east,south,h,.42),'walkable capsule at '+[east,south]);
+    }
+  }
+  const [x,z]=at(21.55,6.1);
+  const top=campus.traceSegment(x,1.5,z,x,6,z);
+  assert.ok(top!==null && Math.abs(1.5+4.5*top-5.34)<.15, 'registered underside of Mather’s residential wing');
 });

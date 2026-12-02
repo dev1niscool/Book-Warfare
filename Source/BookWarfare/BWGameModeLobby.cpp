@@ -58,7 +58,7 @@ void ABWGameMode::ResetLobbyReady(AController* Leaving)
     }
 }
 
-void ABWGameMode::OpenDuelLobby(const FString& Notice, AController* Leaving)
+void ABWGameMode::OpenDuelLobby(const FString& Notice, AController* Leaving, bool bDiscardSurvey)
 {
     ABWGameState* State = GetGameState<ABWGameState>();
     if (!State) return;
@@ -73,7 +73,6 @@ void ABWGameMode::OpenDuelLobby(const FString& Notice, AController* Leaving)
     State->LobbyStartsAt = 0;
     State->LastBulletin = Notice;
     if (Leaving) State->WinningHouse = INDEX_NONE;
-    bCampusReady = false;
     for (TActorIterator<ABWInkBolt> It(GetWorld()); It; ++It) It->Destroy();
     for (FConstControllerIterator It = GetWorld()->GetControllerIterator(); It; ++It)
     {
@@ -85,8 +84,14 @@ void ABWGameMode::OpenDuelLobby(const FString& Notice, AController* Leaving)
             Book->Destroy();
         }
     }
-    if (IsValid(ActiveCampus)) ActiveCampus->Destroy();
-    ActiveCampus = nullptr;
+    // The survey belongs to the shared campus. A rematch or a replacement
+    // reader reuses it; a failed local package needs a fresh actor on retry.
+    if (bDiscardSurvey)
+    {
+        bCampusReady = false;
+        if (IsValid(ActiveCampus)) ActiveCampus->Destroy();
+        ActiveCampus = nullptr;
+    }
     ResetLobbyReady(Leaving);
     LastLobbySeats = LastLobbyReady = INDEX_NONE;
     State->ForceNetUpdate();
@@ -103,19 +108,6 @@ void ABWGameMode::SetLobbyReady(APlayerController* Player, bool bReady)
     if (!PS || PS->House == INDEX_NONE || PS->bLobbyReady == bReady) return;
     PS->bLobbyReady = bReady;
     PS->ForceNetUpdate();
-    RefreshDuelLobby();
-}
-
-void ABWGameMode::SelectDuelVenue(APlayerController* Player, int32 Direction)
-{
-    ABWGameState* State = GetGameState<ABWGameState>();
-    const int32 Count = ABWCampus::GetVenues().Num();
-    if (!State || !State->bDuel || !State->bLobby || State->bPreparingDuel || !IsValid(Player) || !Player->IsLocalController() ||
-        (Direction != -1 && Direction != 1) || Count < 2) return;
-    State->VenueIndex = (State->VenueIndex + Direction + Count) % Count;
-    State->LastBulletin = TEXT("Field changed. Ready up for the new field.");
-    ResetLobbyReady();
-    State->ForceNetUpdate();
     RefreshDuelLobby();
 }
 
@@ -152,7 +144,7 @@ void ABWGameMode::RefreshDuelLobby(AController* Leaving)
         switch (BWDuel::LoadDecision(Humans, ConfirmedDuelPlayers.Num(), FPlatformTime::Seconds() >= DuelLoadDeadline))
         {
         case BWDuel::ELoadAction::Start: FinishDuelPreparation(Humans, Bots); break;
-        case BWDuel::ELoadAction::Abort: OpenDuelLobby(TEXT("Campus loading timed out. Both players can ready up to retry.")); break;
+        case BWDuel::ELoadAction::Abort: OpenDuelLobby(TEXT("Campus loading timed out. Both players can ready up to retry."), nullptr, true); break;
         default: break;
         }
         return;
@@ -175,6 +167,7 @@ void ABWGameMode::RefreshDuelLobby(AController* Leaving)
         if (LoadCampus())
         {
             State->bPreparingDuel = true;
+            ++State->DuelLoadSerial;
             State->PreparingCampus = ActiveCampus;
             DuelLoadDeadline = FPlatformTime::Seconds() + BWDuel::LoadTimeoutSeconds;
             ConfirmedDuelPlayers.Reset();
@@ -187,10 +180,10 @@ void ABWGameMode::RefreshDuelLobby(AController* Leaving)
     State->ForceNetUpdate();
 }
 
-void ABWGameMode::ReportDuelSurvey(APlayerController* Player, ABWCampus* Campus, bool bLoaded)
+void ABWGameMode::ReportDuelSurvey(APlayerController* Player, ABWCampus* Campus, int32 LoadSerial, bool bLoaded)
 {
     ABWGameState* State = GetGameState<ABWGameState>();
-    if (!State || !State->bPreparingDuel || !IsValid(Campus) || ActiveCampus.Get() != Campus ||
+    if (!State || LoadSerial != State->DuelLoadSerial || !State->bPreparingDuel || !IsValid(Campus) || ActiveCampus.Get() != Campus ||
         !IsValid(Player) || Player->IsActorBeingDestroyed()) return;
     const auto* PS = Player->GetPlayerState<ABWPlayerState>();
     if (!PS || !PS->bLobbyReady || (PS->House != 0 && PS->House != 1)) return;
@@ -198,7 +191,7 @@ void ABWGameMode::ReportDuelSurvey(APlayerController* Player, ABWCampus* Campus,
     if (ConfirmedDuelPlayers.Contains(Seat)) return;
     if (!bLoaded)
     {
-        OpenDuelLobby(TEXT("A player could not load the campus. Check the game files and ready up again."));
+        OpenDuelLobby(TEXT("A player could not load the campus. Check the game files and ready up again."), nullptr, true);
         return;
     }
     ConfirmedDuelPlayers.Add(Seat);
@@ -225,8 +218,8 @@ void ABWGameMode::FinishDuelPreparation(int32 Humans, int32 Bots)
     }
     if (PlayingHumans != Humans || PlayingBots != Bots)
     {
-        UE_LOG(LogTemp, Error, TEXT("BookWarfare: duel could not place both players on the field"));
-        OpenDuelLobby(TEXT("Could not place both books on the field. Choose a field and ready up again."));
+        UE_LOG(LogTemp, Error, TEXT("BookWarfare: duel could not place both players on campus"));
+        OpenDuelLobby(TEXT("Could not place both books on campus. Ready up again."));
         return;
     }
     UE_LOG(LogTemp, Display, TEXT("BookWarfare: duel started (%d humans, %d bots)"), PlayingHumans, PlayingBots);

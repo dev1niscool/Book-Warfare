@@ -1,0 +1,354 @@
+{
+  "T_fogg_bay": {
+    "path": "assets/corridor-landmarks/fogg-bay.webp",
+    "triangles": 34,
+    "author": "Z3lvs · CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Fogg_Museum_building_of_the_Harvard_Art_Museums_from_Quincy_Street%2C_Harvard_University%2C_Cambridge%2C_Massachusetts.jpg",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "adaptation": "Cropped and rectified against the surveyed elevation."
+  },
+  "T_fogg_flemish_brick": {
+    "path": "assets/corridor-landmarks/fogg-flemish-brick.webp",
+    "triangles": 134,
+    "author": "Z3lvs · CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Fogg_Museum_entrance_with_carved_cartouche_and_inscription%2C_Harvard_University%2C_Cambridge%2C_Massachusetts.jpg",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "adaptation": "Cropped and rectified against the surveyed elevation."
+  },
+  "T_fogg_garden_sign": {
+    "path": "assets/corridor-landmarks/fogg-garden-sign.webp",
+    "triangles": 2,
+    "author": "ajay_suresh · CC BY 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Fogg_Art_Museum_-_Harvard_Art_Museums_%2854941056523%29.jpg",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "adaptation": "Cropped and rectified against the surveyed elevation."
+  },
+  "T_fogg_glass_entry": {
+    "path": "assets/corridor-landmarks/fogg-glass-entry.webp",
+    "triangles": 32,
+    "author": "Z3lvs · CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Fogg_Museum_entrance_with_carved_cartouche_and_inscription%2C_Harvard_University%2C_Cambridge%2C_Massachusetts.jpg",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "adaptation": "Cropped and rectified against the surveyed elevation."
+  },
+  "T_fogg_glass_sash": {
+    "path": "assets/corridor-landmarks/fogg-glass-sash.webp",
+    "triangles": 44,
+    "author": "Z3lvs · CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Fogg_Museum_building_of_the_Harvard_Art_Museums_from_Quincy_Street%2C_Harvard_University%2C_Cambridge%2C_Massachusetts.jpg",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "adaptation": "Cropped and rectified against the surveyed elevation."
+  },
+  "T_fogg_hedge": {
+    "path": "assets/corridor-landmarks/fogg-hedge.webp",
+    "triangles": 8,
+    "author": "Z3lvs · CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Fogg_Museum_building_of_the_Harvard_Art_Museums_from_Quincy_Street%2C_Harvard_University%2C_Cambridge%2C_Massachusetts.jpg",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "adaptation": "Cropped and rectified against the surveyed elevation."
+  },
+  "T_fogg_parapet": {
+    "path": "assets/corridor-landmarks/fogg-parapet.webp",
+    "triangles": 10,
+    "author": "ajay_suresh · CC BY 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Fogg_Art_Museum_-_Harvard_Art_Museums_%2854941056523%29.jpg",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "adaptation": "Cropped and rectified against the surveyed elevation."
+  },
+  "T_fogg_portal_parts": {
+    "path": "assets/corridor-landmarks/fogg-portal-parts.webp",
+    "triangles": 122,
+    "author": "Z3lvs · CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Fogg_Museum_entrance_with_carved_cartouche_and_inscription%2C_Harvard_University%2C_Cambridge%2C_Massachusetts.jpg",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "adaptation": "Cropped and rectified against the surveyed elevation."
+  },
+  "T_fogg_window_pediment": {
+    "path": "assets/corridor-landmarks/fogg-window-pediment.webp",
+    "triangles": 14,
+    "author": "Z3lvs · CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Fogg_Museum_building_of_the_Harvard_Art_Museums_from_Quincy_Street%2C_Harvard_University%2C_Cambridge%2C_Massachusetts.jpg",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "adaptation": "Cropped and rectified against the surveyed elevation."
+  },
+  "T_gund_concrete": {
+    "path": "assets/corridor-landmarks/gund-concrete.webp",
+    "triangles": 214,
+    "author": "Daderot · CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Gund_Hall%2C_Harvard_University_-_front_view.jpg",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "adaptation": "Cropped and rectified against the surveyed elevation."
+  },
+  "T_gund_door": {
+    "path": "assets/corridor-landmarks/gund-door.webp",
+    "triangles": 2,
+    "author": "Daderot · CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Gund_Hall_-_Graduate_School_Of_Design_-_Harvard_University_-_Cambridge%2C_MA_-_DSC02725.jpg",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "adaptation": "Cropped and rectified against the surveyed elevation."
+  },
+  "T_gund_grid": {
+    "path": "assets/corridor-landmarks/gund-grid.webp",
+    "triangles": 9,
+    "author": "Daderot · CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Gund_Hall_-_Graduate_School_Of_Design_-_Harvard_University_-_Cambridge%2C_MA_-_DSC02725.jpg",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "adaptation": "Cropped and rectified against the surveyed elevation."
+  },
+  "T_gund_roof": {
+    "path": "assets/corridor-landmarks/gund-roof.webp",
+    "triangles": 30,
+    "author": "Daderot · CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Gund_Hall_-_Graduate_School_Of_Design_-_Harvard_University_-_Cambridge%2C_MA_-_DSC02725.jpg",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "adaptation": "Cropped and rectified against the surveyed elevation."
+  },
+  "T_gund_upper": {
+    "path": "assets/corridor-landmarks/gund-upper.webp",
+    "triangles": 2,
+    "author": "Daderot · CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Gund_Hall%2C_Harvard_University_-_front_view.jpg",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "adaptation": "Cropped and rectified against the surveyed elevation."
+  },
+  "T_cabot_attic": {
+    "path": "assets/houses/cabot-attic.webp",
+    "triangles": 2,
+    "author": "Daderot",
+    "source": "https://commons.wikimedia.org/wiki/File:Cabot_House%2C_Radcliffe_Quadrangle_-_IMG_1684.jpg",
+    "license": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_cabot_bow": {
+    "path": "assets/houses/cabot-bow.webp",
+    "triangles": 2,
+    "author": "Daderot",
+    "source": "https://commons.wikimedia.org/wiki/File:Cabot_House%2C_Radcliffe_Quadrangle_-_IMG_1684.jpg",
+    "license": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_cabot_sash": {
+    "path": "assets/houses/cabot-sash.webp",
+    "triangles": 479,
+    "author": "Daderot",
+    "source": "https://commons.wikimedia.org/wiki/File:Cabot_House%2C_Radcliffe_Quadrangle_-_IMG_1684.jpg",
+    "license": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_concrete_end": {
+    "path": "assets/houses/concrete-end.webp",
+    "triangles": 56,
+    "author": "Daderot",
+    "source": "https://commons.wikimedia.org/wiki/File:Mather_House_-_Harvard_University_-_DSC03006.JPG",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_currier_bay": {
+    "path": "assets/houses/currier-bay.webp",
+    "triangles": 436,
+    "author": "Bostonian13",
+    "source": "https://commons.wikimedia.org/wiki/File:Daniels_Hall.JPG",
+    "license": "https://creativecommons.org/licenses/by-sa/3.0",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_currier_doors": {
+    "path": "assets/houses/currier-doors.webp",
+    "triangles": 2,
+    "author": "Daderot",
+    "source": "https://commons.wikimedia.org/wiki/File:Currier_House%2C_Radcliffe_Quadrangle_-_IMG_1693.jpg",
+    "license": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_currier_glass": {
+    "path": "assets/houses/currier-glass.webp",
+    "triangles": 24,
+    "author": "Daderot",
+    "source": "https://commons.wikimedia.org/wiki/File:Currier_House%2C_Radcliffe_Quadrangle_-_IMG_1693.jpg",
+    "license": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_currier_sign": {
+    "path": "assets/houses/currier-sign.webp",
+    "triangles": 2,
+    "author": "Mreckhow",
+    "source": "https://commons.wikimedia.org/wiki/File:Currier_009.jpg",
+    "license": "https://creativecommons.org/licenses/by/2.5",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_dunster_clock": {
+    "path": "assets/houses/dunster-clock.webp",
+    "triangles": 8,
+    "author": "Tim Sackton",
+    "source": "https://commons.wikimedia.org/wiki/File:Dunster_House_tower.jpg",
+    "license": "https://creativecommons.org/licenses/by-sa/2.0",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_dunster_pediment": {
+    "path": "assets/houses/dunster-pediment.webp",
+    "triangles": 1,
+    "author": "Margaret Maloney",
+    "source": "https://commons.wikimedia.org/wiki/File:Dunster_House.jpg",
+    "license": "https://creativecommons.org/licenses/by-sa/2.5",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_eliot_brick": {
+    "path": "assets/houses/eliot-brick.webp",
+    "triangles": 1642,
+    "author": "Daderot",
+    "source": "https://commons.wikimedia.org/wiki/File:Eliot_House_-_IMG_1770.JPG",
+    "license": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_eliot_lantern": {
+    "path": "assets/houses/eliot-lantern.webp",
+    "triangles": 8,
+    "author": "Daderot",
+    "source": "https://commons.wikimedia.org/wiki/File:Eliot_House_cupola_-_Harvard_University.jpg",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_leverett_grid": {
+    "path": "assets/houses/leverett-grid.webp",
+    "triangles": 10296,
+    "author": "Daderot",
+    "source": "https://commons.wikimedia.org/wiki/File:F_and_G_towers%2C_Leverett_House%2C_Harvard_University_-_DSC09422.jpg",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_lowell_lunette": {
+    "path": "assets/houses/lowell-lunette.webp",
+    "triangles": 4,
+    "author": "Bostonian13",
+    "source": "https://commons.wikimedia.org/wiki/File:Lowell_House.JPG",
+    "license": "https://creativecommons.org/licenses/by-sa/3.0",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_moors_front": {
+    "path": "assets/houses/moors-front.webp",
+    "triangles": 2,
+    "author": "Bostonian13",
+    "source": "https://commons.wikimedia.org/wiki/File:Moors_Hall_2.jpg",
+    "license": "https://creativecommons.org/licenses/by-sa/3.0",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_moors_gable": {
+    "path": "assets/houses/moors-gable.webp",
+    "triangles": 1,
+    "author": "Bostonian13",
+    "source": "https://commons.wikimedia.org/wiki/File:Moors_Hall_2.jpg",
+    "license": "https://creativecommons.org/licenses/by-sa/3.0",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_moors_lantern": {
+    "path": "assets/houses/moors-lantern.webp",
+    "triangles": 8,
+    "author": "Bostonian13",
+    "source": "https://commons.wikimedia.org/wiki/File:Moors_Hall_2.jpg",
+    "license": "https://creativecommons.org/licenses/by-sa/3.0",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_moors_sash": {
+    "path": "assets/houses/moors-sash.webp",
+    "triangles": 347,
+    "author": "Bostonian13",
+    "source": "https://commons.wikimedia.org/wiki/File:Moors_Hall_2.jpg",
+    "license": "https://creativecommons.org/licenses/by-sa/3.0",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_moors_sunroom": {
+    "path": "assets/houses/moors-sunroom.webp",
+    "triangles": 50,
+    "author": "Bostonian13",
+    "source": "https://commons.wikimedia.org/wiki/File:Moors_Hall_2.jpg",
+    "license": "https://creativecommons.org/licenses/by-sa/3.0",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_new_quincy_brick": {
+    "path": "assets/houses/new-quincy-brick.webp",
+    "triangles": 482,
+    "author": "User:Magicpiano",
+    "source": "https://commons.wikimedia.org/wiki/File:Harvard_NewQuincyHouse.jpg",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0",
+    "adaptation": "Resized and converted to WebP. The facade and brick materials were cropped and rectified. The brick tile was mirrored for seamless repetition."
+  },
+  "T_quincy_windows": {
+    "path": "assets/houses/quincy-windows.webp",
+    "triangles": 311,
+    "author": "User:Magicpiano",
+    "source": "https://commons.wikimedia.org/wiki/File:Harvard_NewQuincyHouse.jpg",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0",
+    "adaptation": "Resized and converted to WebP. The facade and brick materials were cropped and rectified. The brick tile was mirrored for seamless repetition."
+  },
+  "T_westmorly_arches": {
+    "path": "assets/houses/westmorly-arches.webp",
+    "triangles": 2,
+    "author": "Beyond My Ken",
+    "source": "https://commons.wikimedia.org/wiki/File:Westmorly_Court_entrance%2C_Adams_House%2C_Harvard_University%2C_13-21_Bow_Street%2C_Cambridge%2C_Massachusetts.jpg",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0",
+    "adaptation": "Resized and converted to WebP."
+  },
+  "T_church_banner_0": {
+    "path": "assets/monuments/church-banner-0.webp",
+    "triangles": 224,
+    "author": "Chris Rycroft",
+    "source": "https://commons.wikimedia.org/wiki/File:Memorial_Church_in_Harvard_Yard.jpg",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "adaptation": "Resized and converted to WebP. The three banner faces were cropped and perspective-corrected. Branches obscuring the fabric were retouched. They depict the photographed banner arrangement."
+  },
+  "T_church_banner_1": {
+    "path": "assets/monuments/church-banner-1.webp",
+    "triangles": 248,
+    "author": "Chris Rycroft",
+    "source": "https://commons.wikimedia.org/wiki/File:Memorial_Church_in_Harvard_Yard.jpg",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "adaptation": "Resized and converted to WebP. The three banner faces were cropped and perspective-corrected. Branches obscuring the fabric were retouched. They depict the photographed banner arrangement."
+  },
+  "T_church_banner_2": {
+    "path": "assets/monuments/church-banner-2.webp",
+    "triangles": 224,
+    "author": "Chris Rycroft",
+    "source": "https://commons.wikimedia.org/wiki/File:Memorial_Church_in_Harvard_Yard.jpg",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "adaptation": "Resized and converted to WebP. The three banner faces were cropped and perspective-corrected. Branches obscuring the fabric were retouched. They depict the photographed banner arrangement."
+  },
+  "T_widener_door": {
+    "path": "assets/monuments/widener-door.webp",
+    "triangles": 6,
+    "author": "Phoebe Barghouty",
+    "source": "https://commons.wikimedia.org/wiki/File:Widener_Library_front.jpg",
+    "license": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "adaptation": "Resized and converted to WebP. Crops of the central door, sash, and relief were perspective-corrected for display in the 3D portico. These three textures are licensed CC BY-SA 3.0."
+  },
+  "T_widener_relief": {
+    "path": "assets/monuments/widener-relief.webp",
+    "triangles": 2,
+    "author": "Phoebe Barghouty",
+    "source": "https://commons.wikimedia.org/wiki/File:Widener_Library_front.jpg",
+    "license": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "adaptation": "Resized and converted to WebP. Crops of the central door, sash, and relief were perspective-corrected for display in the 3D portico. These three textures are licensed CC BY-SA 3.0."
+  },
+  "T_widener_sash": {
+    "path": "assets/monuments/widener-sash.webp",
+    "triangles": 38,
+    "author": "Phoebe Barghouty",
+    "source": "https://commons.wikimedia.org/wiki/File:Widener_Library_front.jpg",
+    "license": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "adaptation": "Resized and converted to WebP. Crops of the central door, sash, and relief were perspective-corrected for display in the 3D portico. These three textures are licensed CC BY-SA 3.0."
+  },
+  "T_thayer_green_door": {
+    "path": "assets/yard-architecture/thayer-green-door.webp",
+    "triangles": 2,
+    "author": "Jules Verne Times Two",
+    "source": "https://commons.wikimedia.org/wiki/File:Thayer_Hall_building,_Harvard_Yard,_Cambridge,_Massachusetts,_US_(PPL3-Altered)_julesvernex2.jpg",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0",
+    "adaptation": "Cropped and resized for the field guide."
+  },
+  "T_widener_attic_brick": {
+    "path": "assets/yard-architecture/widener-attic-brick.webp",
+    "triangles": 92,
+    "author": "(User: Wgreaves )",
+    "source": "https://commons.wikimedia.org/wiki/File:Widener_Library.jpg",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0",
+    "adaptation": "Rectified the photographed brick into a map for the attic. Resized and cropped the upper facade for the field guide."
+  }
+}

@@ -30,6 +30,5 @@ int main()
     assert(!ResolveHit(-1, true, false, true).Accepted);
     assert(!IsMilestone(2) && IsMilestone(3) && IsMilestone(5) && IsMilestone(8) && !IsMilestone(9));
     assert(Winner(19,19) == -1 && Winner(Target,24) == 0 && Winner(8,Target) == 1);
-    assert(Field(1,12) == 0 && Field(12,12) == 11 && Field(13,12) == 0);
     std::cout << "Deathmatch damage, single kill credit, team immunity, spawn protection, streaks and standings passed.\n";
 }

@@ -49,7 +49,7 @@ bool FBWDuelLobbyState::RunTest(const FString& Parameters)
         GET_MEMBER_NAME_CHECKED(ABWGameState, PreparingCampus),
         GET_MEMBER_NAME_CHECKED(ABWGameState, bPracticeDuel),
         GET_MEMBER_NAME_CHECKED(ABWGameState, KillTarget),
-        GET_MEMBER_NAME_CHECKED(ABWGameState, VenueIndex),
+        GET_MEMBER_NAME_CHECKED(ABWGameState, DuelLoadSerial),
         GET_MEMBER_NAME_CHECKED(ABWGameState, LobbyStartsAt)
     });
 

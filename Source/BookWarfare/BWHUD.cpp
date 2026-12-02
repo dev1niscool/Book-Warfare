@@ -141,8 +141,15 @@ void ABWHUD::DrawHUD()
     const float Now = GetWorld()->GetTimeSeconds();
     const double ServerNow = Match->GetServerWorldTimeSeconds();
     UpdateFeedback(*Match, Local, Now);
-    const auto& Venues = ABWCampus::GetVenues();
-    const FString Venue = Venues.IsValidIndex(Match->VenueIndex) ? Venues[Match->VenueIndex].Name : TEXT("Harvard");
+    const auto& Landmarks = ABWCampus::GetVenues();
+    const int32 Nearest = Book ? ABWCampus::NearestLandmarkIndex(Book->GetActorLocation()) : INDEX_NONE;
+    FString Location(TEXT("Harvard campus"));
+    if (Landmarks.IsValidIndex(Nearest))
+    {
+        const FBWVenue& Place = Landmarks[Nearest];
+        const int32 Metres = FMath::RoundToInt(FVector::Dist2D(Book->GetActorLocation(),Place.Center)/100.);
+        Location = Metres < 25 ? Place.Name : FString::Printf(TEXT("%dm from %s"),Metres,*Place.Name);
+    }
     const int32 Seconds = SecondsLeft(Match->PhaseEndsAt, ServerNow);
 
     Panel(CX - 206, 16, 412, 71, Ink);
@@ -158,7 +165,7 @@ void ABWHUD::DrawHUD()
     Label(Match->bDuel ? DuelistName(1) : BWMatchText::Team(1).ToUpper(), CX + 137, 24, 13, Quad, true, 126);
     Label(FString::FromInt(Match->QuadKills), CX + 137, 40, 33, Paper, true);
     Panel(CX - 206, 87, 412, 25, PanelFill);
-    Label(FString::Printf(TEXT("%s    •    First to %d kills"), *Venue, Match->KillTarget), CX, 90, 16, Paper, true, 394);
+    Label(FString::Printf(TEXT("%s    •    First to %d tags"), *Location, Match->KillTarget), CX, 90, 16, Paper, true, 394);
 
     if (Local) DrawLibraryCard(*Local, Now);
     if (bDuelFinished)
@@ -198,14 +205,16 @@ void ABWHUD::DrawHUD()
         Label(Wait ? FString::Printf(TEXT("New edition in %d…"), Wait) : FString(TEXT("Returning to the stacks…")),
               CX, CY - 1, 25, Paper, true);
     }
-    else if (Local && Book && Book->IsInPlay())
+    else if (Local && Book && Book->IsInPlay() && !Book->IsRidingScooter())
     {
         DrawReticle(*PC, *Book, *Local, Now);
     }
-    const float ControlsX = Width - 333;
-    Panel(ControlsX, Height - 81, 309, 57, Ink);
-    Label(TEXT("WASD move    Shift sprint    Space jump"), ControlsX + 14, Height - 75, 15, Paper);
-    Label(TEXT("Hold click to cast    Tab scores    M menu"), ControlsX + 14, Height - 51, 15, Muted);
+    const bool bRiding = Book && Book->IsRidingScooter();
+    const float ControlsX = Width - 346;
+    Panel(ControlsX, Height - 101, 322, 77, Ink);
+    Label(bRiding ? TEXT("Scooter   •   WASD steer") : TEXT("On foot   •   WASD move    Shift run"), ControlsX + 14, Height - 96, 15, bRiding ? Mint : Paper);
+    Label(bRiding ? TEXT("Q dismount to cast   •   Space jump") : TEXT("Q ride scooter   •   Hold click to cast"), ControlsX + 14, Height - 72, 15, Paper);
+    Label(bRiding ? TEXT("Tab scores    M menu") : TEXT("Space jump    Tab scores    M menu"), ControlsX + 14, Height - 50, 15, Muted);
 }
 
 FString ABWHUD::DuelistName(int32 House) const
@@ -282,7 +291,7 @@ void ABWHUD::DrawReticle(APlayerController& PC, const ABWCharacter& Book, const 
     const ABWPlayerState* Target = Focus && Focus->IsInPlay() ? Focus->GetPlayerState<ABWPlayerState>() : nullptr;
     const bool bOpponent = Target && Target->House != INDEX_NONE && Viewer.House != INDEX_NONE && Viewer.House != Target->House;
     const bool bShieldedOpponent = bOpponent && Focus->IsProtected();
-    const bool bCanTag = bOpponent && !bShieldedOpponent && !Book.IsProtected();
+    const bool bCanTag = bOpponent && !bShieldedOpponent && Book.CanCastInk();
     const FLinearColor Mark = bCanTag ? Gold : Target ? Mint : Paper;
     const float CX = Width * .5f;
     const float CY = Height * .5f;

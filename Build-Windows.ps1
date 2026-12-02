@@ -50,6 +50,13 @@ Write-Host "Building BookWarfareEditor. Output directory: $output"
 & $build BookWarfareEditor Win64 Development "-Project=$project" -WaitMutex -NoHotReloadFromIDE
 if ($LASTEXITCODE -ne 0) { throw "BookWarfareEditor build exited with code $LASTEXITCODE." }
 
+Write-Host 'Preparing native campus materials and foliage for cooking.'
+$materialScript = Join-Path $PSScriptRoot 'Scripts/build_campus_materials.py'
+$materialLog = Join-Path $output 'Reports/Materials.log'
+$prepareArgs = '"{0}" -run=pythonscript -script="{1}" -unattended -nullrhi -nosound -nopause -NoP4 -AbsLog="{2}"' -f $project,$materialScript,$materialLog
+$prepare = Start-Process -FilePath $editor -ArgumentList $prepareArgs -PassThru -Wait
+if ($prepare.ExitCode -ne 0) { throw "Material preparation failed. See $materialLog" }
+
 Write-Host 'Running BookWarfare Unreal automation tests.'
 $editorLog = Join-Path $report 'Editor.log'
 $editorArguments = '"{0}" -unattended -nullrhi -nosound -nopause -nosplash -NoP4 -ExecCmds="Automation RunTests BookWarfare" -TestExit="Automation Test Queue Empty" -ReportExportPath="{1}" -AbsLog="{2}"' -f $project, $report, $editorLog
@@ -76,6 +83,9 @@ Write-Host 'Cooking, staging and packaging Win64 Development.'
 & $uat BuildCookRun "-project=$project" -platform=Win64 -clientconfig=Development -build -cook -stage -pak -package -prereqs -archive "-archivedirectory=$output" -unattended -nop4 -utf8output
 if ($LASTEXITCODE -ne 0) { throw "RunUAT exited with code $LASTEXITCODE." }
 $package = Join-Path $output 'Windows'
+$credits = (New-Item -ItemType Directory -Path (Join-Path $package 'Credits') -Force).FullName
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Content/Campus/SurfaceSources.json') -Destination (Join-Path $credits 'PhotographicSurfaces.json')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Art/CampusSurfaces/Foliage/SOURCES.md') -Destination (Join-Path $credits 'Foliage.md')
 $launcher = Join-Path $package 'BookWarfare.exe'
 if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) { throw "Missing packaged launcher: $launcher" }
 $paks = @(Get-ChildItem -Path (Join-Path $package 'BookWarfare/Content/Paks/*.pak') -File | Where-Object Length -gt 0)

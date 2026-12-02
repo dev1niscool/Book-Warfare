@@ -34,8 +34,4 @@ namespace BWContest
         return River == Quad ? -1 : River > Quad ? 0 : 1;
     }
 
-    constexpr int Field(int RoundNumber, int FieldCount)
-    {
-        return RoundNumber > 0 && FieldCount > 0 ? (RoundNumber - 1) % FieldCount : 0;
-    }
 }
