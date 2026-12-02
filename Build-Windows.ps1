@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [string] $EngineRoot = $env:UE_ROOT,
-    [string] $OutputRoot = (Join-Path $PSScriptRoot 'Saved/Builds'),
+    [string] $OutputRoot,
     [switch] $SkipSmoke,
     [switch] $Play
 )
@@ -10,6 +10,9 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($env:OS -ne 'Windows_NT') {
     throw 'Build-Windows.ps1 requires a Windows PC with Unreal Engine and the Win64 C++ toolchain.'
+}
+if (-not $OutputRoot) {
+    $OutputRoot = Join-Path $PSScriptRoot 'Saved/Builds'
 }
 
 $project = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'BookWarfare.uproject')).Path

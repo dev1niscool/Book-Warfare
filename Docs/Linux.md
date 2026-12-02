@@ -1,6 +1,6 @@
 # Build Book Warfare on Linux
 
-The project targets Unreal Engine 5.5 on x86-64 Linux. Download and extract the source ZIP from the latest release, or clone the repository. [Source ZIP for v0.4.0](https://github.com/dev1niscool/Book-Warfare/archive/refs/tags/v0.4.0-source.zip) · [Latest release and checksums](https://github.com/dev1niscool/Book-Warfare/releases/latest)
+The project targets Unreal Engine 5.5 on x86-64 Linux. Download and extract the source ZIP from the latest release, or clone the repository. [Source ZIP for v0.4.1](https://github.com/dev1niscool/Book-Warfare/archive/refs/tags/v0.4.1-source.zip) · [Latest release and checksums](https://github.com/dev1niscool/Book-Warfare/releases/latest)
 
 For a packaged game you can open on a Windows PC, use the [Windows build guide](Windows.md).
 

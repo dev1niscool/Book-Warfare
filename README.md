@@ -2,7 +2,7 @@
 
 Challenge a friend to a first-person ink duel on Harvard's campus, or join the River Rapscallions and Quad Crusaders for a 3v3. You play a library book armed with an enchanted quill. Leave Widener's steps on foot, ride a kick scooter through Harvard Square, and dismount to cast again. The Yard, River Houses and Quad share one continuous map.
 
-**[Download v0.4.0 source ZIP](https://github.com/dev1niscool/Book-Warfare/archive/refs/tags/v0.4.0-source.zip)** · [Latest source release](https://github.com/dev1niscool/Book-Warfare/releases/latest) · [Build on Windows](Docs/Windows.md) · [Build on Linux](Docs/Linux.md)
+**[Download v0.4.1 source ZIP](https://github.com/dev1niscool/Book-Warfare/archive/refs/tags/v0.4.1-source.zip)** · [Latest source release](https://github.com/dev1niscool/Book-Warfare/releases/latest) · [Build on Windows](Docs/Windows.md) · [Build on Linux](Docs/Linux.md)
 
 ![Side-by-side views of the original and photographic surfaces at the entrances to Widener Library and the Fogg Museum](Docs/Images/native-surface-study.webp)
 

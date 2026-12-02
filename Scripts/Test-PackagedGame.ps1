@@ -2,11 +2,14 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $PackageDirectory,
-    [string] $LogDirectory = (Join-Path $PSScriptRoot '../Saved/Smoke'),
+    [string] $LogDirectory,
     [ValidateRange(10, 600)] [int] $TimeoutSeconds = 120
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $LogDirectory) {
+    $LogDirectory = Join-Path $PSScriptRoot '../Saved/Smoke'
+}
 $package = (Resolve-Path -LiteralPath $PackageDirectory).Path
 if ($env:OS -eq 'Windows_NT') {
     $binaryDirectory = Join-Path $package 'BookWarfare/Binaries/Win64'

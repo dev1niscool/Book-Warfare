@@ -38,6 +38,18 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Wpedantic -I Source/BookWarfare Tests/menu_addresses.cpp -o "$RUNNER_TEMP/menu-addresses"
           "$RUNNER_TEMP/menu-addresses"
 
+  windows-startup:
+    name: Windows PowerShell 5.1 launcher startup
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - name: Exercise launcher defaults and explicit paths from another directory
+        shell: powershell
+        run: python Tests/check_windows_startup.py
+
   antivirus:
     name: ClamAV signature scan of checkout
     runs-on: ubuntu-24.04
