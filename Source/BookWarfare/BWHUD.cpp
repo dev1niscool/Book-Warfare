@@ -1,17 +1,16 @@
 #include "BWHUD.h"
 
-#include "BWBook.h"
 #include "BWCampus.h"
 #include "BWCharacter.h"
 #include "BWContestRules.h"
 #include "BWGameState.h"
+#include "BWMatchText.h"
 #include "BWPlayerState.h"
 #include "BWPlayerController.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "Engine/World.h"
-#include "EngineUtils.h"
 
 namespace BWHudStyle
 {
@@ -20,51 +19,41 @@ const FLinearColor PanelFill(.032f, .062f, .070f, .94f);
 const FLinearColor Paper(.98f, .95f, .82f);
 const FLinearColor Muted(.70f, .78f, .75f);
 const FLinearColor Mint(.47f, .98f, .78f);
-const FLinearColor Crimson(1.f, .44f, .44f);
-const FLinearColor Blue(.48f, .77f, 1.f);
+const FLinearColor River(1.f, .44f, .44f);
+const FLinearColor Quad(.48f, .77f, 1.f);
 const FLinearColor Gold(1.f, .79f, .30f);
-
-FString HouseName(int32 House)
-{
-    if (House == 0) return TEXT("Crimson Quills");
-    if (House == 1) return TEXT("Blue Margins");
-    return TEXT("Unassigned");
-}
 
 FLinearColor HouseInk(int32 House)
 {
-    if (House == 0) return Crimson;
-    if (House == 1) return Blue;
+    if (House == 0) return River;
+    if (House == 1) return Quad;
     return Muted;
 }
 
-FString FitText(const FString& Text, int32 Limit)
+int32 SecondsLeft(double End, double Now)
 {
-    return Text.Len() <= Limit ? Text : Text.Left(Limit - 1) + TEXT("…");
-}
-
-FString StreakTitle(int32 Streak)
-{
-    if (Streak >= 8) return TEXT("Tenure track");
-    if (Streak >= 5) return TEXT("Double major");
-    if (Streak >= 3) return TEXT("Dean's list");
-    return TEXT("In circulation");
+    return FMath::Max(0, FMath::CeilToInt(static_cast<float>(End - Now)));
 }
 }
 
-void ABWHUD::Label(const FString& Text, float X, float Y, float Size, FLinearColor Color, bool bCentered)
+void ABWHUD::Label(const FString& Text, float X, float Y, float Size, FLinearColor Color, bool bCentered, float MaxWidth)
 {
     UFont* Font = GEngine->GetMediumFont();
     if (!Font || Text.IsEmpty()) return;
     float SampleWidth, SampleHeight;
     GetTextSize(TEXT("Ag"), SampleWidth, SampleHeight, Font);
-    const float FontScale = Size * Scale / FMath::Max(SampleHeight, 1.f);
+    float FontScale = Size * Scale / FMath::Max(SampleHeight, 1.f);
     float DrawX = X * Scale;
-    if (bCentered)
+    if (bCentered || MaxWidth > 0.f)
     {
         float TextWidth, TextHeight;
         GetTextSize(Text, TextWidth, TextHeight, Font, FontScale);
-        DrawX -= TextWidth * .5f;
+        if (MaxWidth > 0.f && TextWidth > MaxWidth * Scale)
+        {
+            FontScale *= MaxWidth * Scale / TextWidth;
+            TextWidth = MaxWidth * Scale;
+        }
+        if (bCentered) DrawX -= TextWidth * .5f;
     }
     DrawText(Text, Color, DrawX, Y * Scale, Font, FontScale);
 }
@@ -79,6 +68,33 @@ void ABWHUD::Rule(float X1, float Y1, float X2, float Y2, FLinearColor Color, fl
     DrawLine(X1 * Scale, Y1 * Scale, X2 * Scale, Y2 * Scale, Color, Thickness * Scale);
 }
 
+void ABWHUD::UpdateFeedback(const ABWGameState& Match, const ABWPlayerState* Viewer, float Now)
+{
+    if (Match.RoundNumber != LastRound)
+    {
+        LastRound = Match.RoundNumber;
+        LastKills = LastPages = INDEX_NONE;
+        ScoreFlashUntil = PageFlashUntil = -1.f;
+        EarnedHonor.Reset();
+    }
+    if (Viewer)
+    {
+        if (LastPages != INDEX_NONE && Viewer->Pages < LastPages) PageFlashUntil = Now + .65f;
+        if (LastKills != INDEX_NONE && Viewer->Kills > LastKills)
+        {
+            EarnedHonor = BWContest::IsMilestone(Viewer->Streak) ? BWMatchText::Streak(Viewer->Streak) : FString();
+            ScoreFlashUntil = Now + (EarnedHonor.IsEmpty() ? 1.25f : 2.5f);
+        }
+        LastKills = Viewer->Kills;
+        LastPages = Viewer->Pages;
+    }
+    if (Match.EventId != LastEvent)
+    {
+        LastEvent = Match.EventId;
+        AnnouncementUntil = Now + 3.f;
+    }
+}
+
 void ABWHUD::DrawHUD()
 {
     using namespace BWHudStyle;
@@ -89,109 +105,130 @@ void ABWHUD::DrawHUD()
     Width = Canvas->ClipX / Scale;
     Height = Canvas->ClipY / Scale;
     const float CX = Width * .5f;
-
+    const float CY = Height * .5f;
     const ABWGameState* Match = GetWorld()->GetGameState<ABWGameState>();
     if (!Match || Match->RoundNumber <= 0)
     {
         const bool bFailed = Match && !Match->LastBulletin.IsEmpty();
-        const float WidthNeeded = bFailed ? 680.f : 348.f;
-        Panel(CX - WidthNeeded * .5f, 32, WidthNeeded, 46, Ink);
-        Label(bFailed ? Match->LastBulletin : FString(TEXT("Opening the campus library…")), CX, 44, 18, Paper, true);
+        const float Box = bFailed ? 680.f : 348.f;
+        Panel(CX - Box * .5f, 32, Box, 46, Ink);
+        Label(bFailed ? Match->LastBulletin : FString(TEXT("Opening the Harvard stacks…")), CX, 44, 18, Paper, true, Box - 24);
         return;
     }
 
     const ABWPlayerState* Local = PC->GetPlayerState<ABWPlayerState>();
-    const int32 Score = Local ? FMath::RoundToInt(Local->GetScore()) : 0;
+    const ABWCharacter* Book = Cast<ABWCharacter>(PC->GetPawn());
     const float Now = GetWorld()->GetTimeSeconds();
-    if (Match->RoundNumber != LastRound)
-    {
-        LastRound = Match->RoundNumber;
-        LastLocalScore = Score;
-        ScoreFlashUntil = -1.f;
-    }
-    if (Score > LastLocalScore && LastLocalScore != INDEX_NONE)
-    {
-        ScoreFlashUntil = Now + 1.0f;
-        LastGain = Score - LastLocalScore;
-    }
-    LastLocalScore = Score;
-    if (Match->EventId != LastEvent)
-    {
-        LastEvent = Match->EventId;
-        AnnouncementUntil = Now + 3.25f;
-    }
-
+    const double ServerNow = Match->GetServerWorldTimeSeconds();
+    UpdateFeedback(*Match, Local, Now);
     const auto& Venues = ABWCampus::GetVenues();
-    const FString Venue = Venues.IsValidIndex(Match->VenueIndex) ? Venues[Match->VenueIndex].Name : TEXT("Campus");
-    const int32 Seconds = FMath::Max(0, FMath::CeilToInt(static_cast<float>(Match->PhaseEndsAt - Match->GetServerWorldTimeSeconds())));
-    const FString Clock = FString::Printf(TEXT("%d:%02d"), Seconds / 60, Seconds % 60);
-    Panel(CX - 192, 16, 384, 71, Ink);
-    Panel(CX - 192, 16, 4, 71, Crimson);
-    Panel(CX + 188, 16, 4, 71, Blue);
-    Label(TEXT("CRIMSON QUILLS"), CX - 130, 23, 12, Crimson, true);
-    Label(FString::FromInt(Match->CrimsonScore), CX - 130, 38, 36, Paper, true);
+    const FString Venue = Venues.IsValidIndex(Match->VenueIndex) ? Venues[Match->VenueIndex].Name : TEXT("Harvard");
+    const int32 Seconds = SecondsLeft(Match->PhaseEndsAt, ServerNow);
+
+    Panel(CX - 206, 16, 412, 71, Ink);
+    Panel(CX - 206, 16, 4, 71, River);
+    Panel(CX + 202, 16, 4, 71, Quad);
+    Label(BWMatchText::Team(0).ToUpper(), CX - 137, 24, 13, River, true, 120);
+    Label(FString::FromInt(Match->RiverKills), CX - 137, 40, 33, Paper, true);
     Label(FString::Printf(TEXT("ROUND %02d"), Match->RoundNumber), CX, 24, 13, Muted, true);
-    Label(Clock, CX, 40, 29, Seconds < 16 ? Gold : Paper, true);
-    Label(TEXT("BLUE MARGINS"), CX + 130, 23, 12, Blue, true);
-    Label(FString::FromInt(Match->BlueScore), CX + 130, 38, 36, Paper, true);
-    Panel(CX - 192, 87, 384, 25, PanelFill);
-    Label(FString::Printf(TEXT("%s    •    First to %d"), *FitText(Venue, 27), BWContest::Target), CX, 90, 16, Paper, true);
+    Label(FString::Printf(TEXT("%d:%02d"), Seconds / 60, Seconds % 60), CX, 40, 29, Seconds < 16 ? Gold : Paper, true);
+    Label(BWMatchText::Team(1).ToUpper(), CX + 137, 24, 13, Quad, true, 120);
+    Label(FString::FromInt(Match->QuadKills), CX + 137, 40, 33, Paper, true);
+    Panel(CX - 206, 87, 412, 25, PanelFill);
+    Label(FString::Printf(TEXT("%s    •    First to %d kills"), *Venue, BWContest::Target), CX, 90, 16, Paper, true, 394);
 
-    Panel(24, Height - 94, 245, 70, Ink);
-    Panel(24, Height - 94, 4, 70, Local ? HouseInk(Local->House) : Muted);
-    Label(Local ? HouseName(Local->House).ToUpper() + TEXT("  /  LIBRARY CARD") : TEXT("LIBRARY CARD"),
-          39, Height - 85, 13, Local ? HouseInk(Local->House) : Muted);
-    Label(FString::Printf(TEXT("%d pts"), Score), 39, Height - 63, 24, Paper);
-    const int32 Streak = Local ? Local->Streak : 0;
-    Label(FString::Printf(TEXT("Streak  ×%d"), Streak), 143, Height - 58, 17, Mint);
-
+    if (Local) DrawLibraryCard(*Local, Now);
     if (PC->IsScoreboardOpen())
     {
         DrawScoreSheet(*Match, Local);
         return;
     }
+    DrawFeed(*Match);
     if (Match->bIntermission)
     {
-        Panel(CX - 250, Height * .43f - 24, 500, 138, Ink);
-        Panel(CX - 250, Height * .43f - 24, 500, 4, Match->WinningHouse >= 0 ? HouseInk(Match->WinningHouse) : Gold);
-        Label(TEXT("FINAL GRADES"), CX, Height * .43f - 5, 14, Muted, true);
-        const FString Outcome = Match->WinningHouse < 0 ? TEXT("The houses tied.") : HouseName(Match->WinningHouse) + TEXT(" take the round!");
-        Label(Outcome, CX, Height * .43f + 18, 32, Paper, true);
-        Label(FString::Printf(TEXT("Next round in %ds   •   Hold Tab for scores"), Seconds),
-              CX, Height * .43f + 72, 16, Mint, true);
+        Panel(CX - 280, CY - 72, 560, 144, Ink);
+        Panel(CX - 280, CY - 72, 560, 4, Match->WinningHouse >= 0 ? HouseInk(Match->WinningHouse) : Gold);
+        Label(TEXT("FINAL GRADES"), CX, CY - 51, 14, Muted, true);
+        const FString Outcome = Match->WinningHouse < 0 ? TEXT("Joint honours. The teams tied.") :
+            BWMatchText::Team(Match->WinningHouse) + TEXT(" take the round!");
+        Label(Outcome, CX, CY - 27, 33, Paper, true, 520);
+        Label(FString::Printf(TEXT("Brain Break   •   Next round in %ds"), Seconds), CX, CY + 33, 16, Mint, true);
         return;
     }
-    DrawBooks(*PC, Local, Now);
 
-    if (Now < AnnouncementUntil && !Match->LastBulletin.IsEmpty())
+    if (Now < AnnouncementUntil && !Match->LastBulletin.IsEmpty() && !Match->RecentEliminations.Contains(Match->LastBulletin))
     {
-        Panel(CX - 240, 124, 480, 28, Ink);
-        Label(FitText(Match->LastBulletin, 53), CX, 128, 16, Paper, true);
+        Panel(CX - 226, 122, 452, 26, Ink);
+        Label(Match->LastBulletin, CX, 126, 15, Paper, true, 424);
     }
-    const float ControlsX = Width - 313;
-    Panel(ControlsX, Height - 80, 289, 56, Ink);
-    Label(TEXT("WASD  move    Shift  sprint    Space  jump"), ControlsX + 14, Height - 73, 15, Paper);
-    Label(TEXT("Tab  scores    M  menu"), ControlsX + 14, Height - 50, 15, Muted);
+    if (Local && (Local->Pages <= 0 || Local->RespawnAt > ServerNow))
+    {
+        Panel(CX - 191, CY - 46, 382, 92, Ink);
+        Panel(CX - 191, CY - 46, 382, 3, HouseInk(Local->House));
+        Label(TEXT("OUT OF CIRCULATION"), CX, CY - 29, 15, Muted, true);
+        const int32 Wait = SecondsLeft(Local->RespawnAt, ServerNow);
+        Label(Wait ? FString::Printf(TEXT("New edition in %d…"), Wait) : FString(TEXT("Returning to the stacks…")),
+              CX, CY - 1, 25, Paper, true);
+    }
+    else if (Local && Book && Book->IsInPlay())
+    {
+        DrawReticle(*PC, *Book, *Local, Now);
+    }
+    const float ControlsX = Width - 333;
+    Panel(ControlsX, Height - 81, 309, 57, Ink);
+    Label(TEXT("WASD move    Shift sprint    Space jump"), ControlsX + 14, Height - 75, 15, Paper);
+    Label(TEXT("Hold click to cast    Tab scores    M menu"), ControlsX + 14, Height - 51, 15, Muted);
 }
 
-void ABWHUD::DrawBooks(APlayerController& PC, const ABWPlayerState* Viewer, float Now)
+void ABWHUD::DrawLibraryCard(const ABWPlayerState& Local, float Now)
 {
     using namespace BWHudStyle;
-    const APawn* Pawn = PC.GetPawn();
-    if (!Pawn) return;
+    const float Y = Height - 119;
+    const auto Team = HouseInk(Local.House);
+    const FString Honor = BWMatchText::Streak(Local.Streak);
+    if (!Honor.IsEmpty())
+    {
+        Panel(24, Y - 26, 283, 26, PanelFill);
+        Label(Honor, 40, Y - 22, 16, Gold);
+    }
+    Panel(24, Y, 283, 95, Ink);
+    Panel(24, Y, 4, 95, Team);
+    Label(BWMatchText::Team(Local.House).ToUpper(), 40, Y + 8, 14, Team);
+    Label(TEXT("PAGES"), 40, Y + 34, 15, Muted);
+    for (int32 Index = 0; Index < BWContest::MaxPages; ++Index)
+    {
+        const bool bFull = Index < Local.Pages;
+        const float X = 97 + Index * 23;
+        Panel(X, Y + 31, 16, 22, bFull ? Paper : Now < PageFlashUntil ? River : PanelFill);
+        if (bFull)
+        {
+            Rule(X + 3, Y + 37, X + 11, Y + 37, Ink);
+            Rule(X + 3, Y + 41, X + 9, Y + 41, Ink);
+        }
+    }
+    Label(FString::Printf(TEXT("%d / %d"), Local.Pages, BWContest::MaxPages), 184, Y + 31, 19, Paper);
+    Label(FString::Printf(TEXT("%d K   /   %d D"), Local.Kills, Local.Deaths), 40, Y + 68, 16, Paper);
+    Label(FString::Printf(TEXT("Streak   ×%d"), Local.Streak), 167, Y + 68, 15, Mint);
+}
+
+void ABWHUD::DrawReticle(APlayerController& PC, const ABWCharacter& Book, const ABWPlayerState& Viewer, float Now)
+{
+    using namespace BWHudStyle;
     FVector Eye;
     FRotator Look;
     PC.GetPlayerViewPoint(Eye, Look);
-    FCollisionQueryParams Query(SCENE_QUERY_STAT(BWBookReticle), true, Pawn);
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(BWEditionReticle), true, &Book);
     FHitResult Hit;
-    GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Look.Vector() * ABWCharacter::StampRange, ECC_Visibility, Query);
-    const ABWBook* Focus = Cast<ABWBook>(Hit.GetActor());
-    if (Focus && !Focus->IsAvailable()) Focus = nullptr;
+    GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Look.Vector() * ABWCharacter::CastRange, ECC_Visibility, Query);
+    const ABWCharacter* Focus = Cast<ABWCharacter>(Hit.GetActor());
+    const ABWPlayerState* Target = Focus && Focus->IsInPlay() ? Focus->GetPlayerState<ABWPlayerState>() : nullptr;
+    const bool bOpponent = Target && Target->House != INDEX_NONE && Viewer.House != INDEX_NONE && Viewer.House != Target->House;
+    const bool bShieldedOpponent = bOpponent && Focus->IsProtected();
+    const bool bCanTag = bOpponent && !bShieldedOpponent && !Book.IsProtected();
+    const FLinearColor Mark = bCanTag ? Gold : Target ? Mint : Paper;
     const float CX = Width * .5f;
     const float CY = Height * .5f;
-    const bool bScored = Now < ScoreFlashUntil;
-    const FLinearColor Mark = Focus && Focus->IsSpecial() ? Gold : Focus || bScored ? Mint : Paper;
-    const float Gap = Focus ? 6.f : 4.f;
+    const float Gap = bCanTag ? 7.f : 4.f;
     for (int32 Sign : {-1, 1})
     {
         Rule(CX + Sign * Gap, CY, CX + Sign * (Gap + 6), CY, Ink, 4);
@@ -199,47 +236,44 @@ void ABWHUD::DrawBooks(APlayerController& PC, const ABWPlayerState* Viewer, floa
         Rule(CX + Sign * Gap, CY, CX + Sign * (Gap + 6), CY, Mark, 2);
         Rule(CX, CY + Sign * Gap, CX, CY + Sign * (Gap + 6), Mark, 2);
     }
-    Panel(CX - 1.f, CY - 1.f, 2.f, 2.f, Mark);
-    if (bScored)
+    Panel(CX - 1, CY - 1, 2, 2, Mark);
+    if (Target)
     {
-        const FString Caption = FString::Printf(TEXT("+%d   %s"), LastGain, *StreakTitle(Viewer ? Viewer->Streak : 0));
-        Label(Caption, CX, CY - 45.f, 21, Mint, true);
+        const TCHAR* Category = bOpponent ? (bShieldedOpponent ? TEXT("PROTECTED RIVAL") : TEXT("RIVAL BOOK")) : TEXT("TEAMMATE");
+        Panel(CX - 126, CY + 25, 252, 24, Ink);
+        Label(FString::Printf(TEXT("%s   •   %s"), Category, *Target->GetPlayerName()), CX, CY + 28, 15, Mark, true, 232);
     }
-    if (Focus)
+    if (Now < PageFlashUntil)
     {
-        Panel(CX - 150, CY + 29, 300, 32, Ink);
-        Label(FitText(Focus->GetMascotName(), 22) + TEXT("   •   Click to stamp"), CX, CY + 36, 15, Mark, true);
-        return;
+        Rule(CX - 31, CY - 18, CX - 31, CY + 18, River, 3);
+        Rule(CX + 31, CY - 18, CX + 31, CY + 18, River, 3);
     }
+    if (Now < ScoreFlashUntil)
+    {
+        const FString Message = EarnedHonor.IsEmpty() ? TEXT("Mascot kill   +1") : EarnedHonor;
+        Panel(CX - 152, CY - 64, 304, 32, Ink);
+        Label(Message, CX, CY - 58, 20, EarnedHonor.IsEmpty() ? Mint : Gold, true, 282);
+    }
+    else if (Book.IsProtected())
+    {
+        Panel(CX - 123, CY - 60, 246, 25, Ink);
+        Label(TEXT("New edition   •   Protected"), CX, CY - 56, 15, Mint, true);
+    }
+}
 
-    const ABWBook* Nearest = nullptr;
-    double BestSquared = TNumericLimits<double>::Max();
-    for (TActorIterator<ABWBook> It(GetWorld()); It; ++It)
+void ABWHUD::DrawFeed(const ABWGameState& Match)
+{
+    using namespace BWHudStyle;
+    if (Match.RecentEliminations.IsEmpty()) return;
+    const int32 Count = FMath::Min(Match.RecentEliminations.Num(), 4);
+    const float X = Width - 364;
+    Panel(X, 16, 340, 30 + Count * 23, Ink);
+    Label(TEXT("CIRCULATION DESK   /   KILL FEED"), X + 13, 23, 13, Muted);
+    for (int32 Row = 0; Row < Count; ++Row)
     {
-        if (!It->IsAvailable()) continue;
-        const double D2 = FVector::DistSquared(Eye, It->GetAimPoint());
-        if (D2 < BestSquared)
-        {
-            Nearest = *It;
-            BestSquared = D2;
-        }
+        const int32 Index = Match.RecentEliminations.Num() - 1 - Row;
+        Label(Match.RecentEliminations[Index], X + 13, 45 + Row * 23, 15, Row == 0 ? Paper : Muted, false, 313);
     }
-
-    FString Guide = TEXT("The library is reshelving its books…");
-    if (Nearest)
-    {
-        const FVector Delta = Nearest->GetAimPoint() - Eye;
-        const float Bearing = FMath::FindDeltaAngleDegrees(static_cast<float>(Look.Yaw), static_cast<float>(Delta.Rotation().Yaw));
-        const TCHAR* Direction = TEXT("ahead");
-        if (FMath::Abs(Bearing) > 135.f) Direction = TEXT("behind");
-        else if (Bearing > 22.5f) Direction = TEXT("to your right");
-        else if (Bearing < -22.5f) Direction = TEXT("to your left");
-        Guide = FString::Printf(TEXT("%s  •  %d m %s"), *Nearest->GetMascotName(),
-                                FMath::RoundToInt(static_cast<float>(FMath::Sqrt(BestSquared) / 100.0)), Direction);
-    }
-    Panel(CX - 203, Height - 67, 406, 43, Ink);
-    Label(Guide, CX, Height - 62, 16, Paper, true);
-    Label(TEXT("Aim at a floating book and click to stamp it"), CX, Height - 43, 13, Muted, true);
 }
 
 void ABWHUD::DrawScoreSheet(const ABWGameState& Match, const ABWPlayerState* Viewer)
@@ -250,27 +284,25 @@ void ABWHUD::DrawScoreSheet(const ABWGameState& Match, const ABWPlayerState* Vie
         if (const auto* Record = Cast<ABWPlayerState>(State)) Entries.Add(Record);
     Entries.Sort([](const ABWPlayerState& A, const ABWPlayerState& B)
     {
-        if (A.GetScore() != B.GetScore()) return A.GetScore() > B.GetScore();
-        if (A.TotalStamps != B.TotalStamps) return A.TotalStamps > B.TotalStamps;
+        if (A.Kills != B.Kills) return A.Kills > B.Kills;
+        if (A.Deaths != B.Deaths) return A.Deaths < B.Deaths;
         return A.GetPlayerName().Compare(B.GetPlayerName(), ESearchCase::IgnoreCase) < 0;
     });
-
     const int32 Count = FMath::Min(Entries.Num(), 12);
-    const float BoxWidth = 614;
+    const float BoxWidth = 734;
     const float X = (Width - BoxWidth) * .5f;
     const float BoxHeight = 112 + 32 * FMath::Max(Count, 1) + 35;
     const float Y = FMath::Max(125.f, (Height - BoxHeight) * .5f);
     Panel(X, Y, BoxWidth, BoxHeight, Ink);
     Panel(X, Y, BoxWidth, 4, Mint);
     Label(TEXT("Registrar's score sheet"), X + 22, Y + 16, 28, Paper);
-    Label(FString::Printf(TEXT("Round %02d    •    %d participants"), Match.RoundNumber, Entries.Num()),
-          X + 24, Y + 51, 15, Muted);
+    Label(FString::Printf(TEXT("Round %02d    •    %d books in circulation"), Match.RoundNumber, Entries.Num()), X + 24, Y + 51, 15, Muted);
     Panel(X, Y + 79, BoxWidth, 26, PanelFill);
-    Label(TEXT("PARTICIPANT"), X + 24, Y + 83, 13, Muted);
-    Label(TEXT("HOUSE"), X + 317, Y + 83, 13, Muted);
-    Label(TEXT("STAMPS"), X + 463, Y + 83, 13, Muted, true);
-    Label(TEXT("POINTS"), X + 555, Y + 83, 13, Muted, true);
-
+    Label(TEXT("EDITION"), X + 24, Y + 83, 13, Muted);
+    Label(TEXT("TEAM"), X + 278, Y + 83, 13, Muted);
+    Label(TEXT("KILLS"), X + 494, Y + 83, 13, Muted, true);
+    Label(TEXT("DEATHS"), X + 575, Y + 83, 13, Muted, true);
+    Label(TEXT("K/D"), X + 677, Y + 83, 13, Muted, true);
     for (int32 Index = 0; Index < Count; ++Index)
     {
         const ABWPlayerState* P = Entries[Index];
@@ -281,11 +313,12 @@ void ABWHUD::DrawScoreSheet(const ABWGameState& Match, const ABWPlayerState* Vie
             Panel(X + 5, Row, 3, 30, Mint);
         }
         const FString Suffix = P == Viewer ? TEXT("  (you)") : P->IsABot() ? TEXT("  (bot)") : TEXT("");
-        Label(FitText(P->GetPlayerName(), 22) + Suffix,
-              X + 24, Row + 4, 18, Paper);
-        Label(HouseName(P->House), X + 317, Row + 5, 16, HouseInk(P->House));
-        Label(FString::FromInt(P->TotalStamps), X + 463, Row + 5, 17, Paper, true);
-        Label(FString::FromInt(FMath::RoundToInt(P->GetScore())), X + 555, Row + 4, 20, Paper, true);
+        Label(P->GetPlayerName() + Suffix, X + 24, Row + 4, 18, Paper, false, 239);
+        Label(BWMatchText::Team(P->House), X + 278, Row + 5, 16, HouseInk(P->House), false, 169);
+        Label(FString::FromInt(P->Kills), X + 494, Row + 4, 19, Paper, true);
+        Label(FString::FromInt(P->Deaths), X + 575, Row + 5, 17, Paper, true);
+        const FString Ratio = P->Deaths > 0 ? FString::Printf(TEXT("%.2f"), double(P->Kills) / P->Deaths) : FString(TEXT("—"));
+        Label(Ratio, X + 677, Row + 5, 17, Paper, true);
     }
     if (Count == 0) Label(TEXT("Waiting for the roster…"), X + 24, Y + 116, 16, Muted);
     Label(Entries.Num() > Count ? TEXT("Top 12 shown   •   Release Tab to return") : TEXT("Release Tab to return"),

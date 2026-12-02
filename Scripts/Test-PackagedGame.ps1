@@ -57,9 +57,12 @@ try {
     Wait-ForGameLog $clientProcess $clientLog '(?i)Welcomed by server' 'client network welcome'
     Wait-ForGameLog $serverProcess $hostLog 'BookWarfare: human joined' 'second player login' 2
     Wait-ForGameLog $clientProcess $clientLog 'Campus survey ready: [1-9][0-9]* tiles' 'client campus geometry'
-    # Both players are idle. Any accepted stamp was produced by a bot against real cooked collision.
-    Wait-ForGameLog $serverProcess $hostLog 'BookWarfare: first stamp accepted \([^\r\n]+, \+[1-9][0-9]*\)' 'authoritative bot score'
+    # Both human players are idle. The server must credit a bot for defeating a rival book.
+    $firstKnockout = 'BookWarfare: first mascot kill \([^\r\n]+ vs [^\r\n]+\)'
+    Wait-ForGameLog $serverProcess $hostLog $firstKnockout 'server mascot knockout'
     Wait-ForGameLog $clientProcess $clientLog 'BookWarfare: client received team score \((?:[1-9][0-9]*, [0-9]+|0, [1-9][0-9]*)\)' 'replicated client score'
+    # A spawn during startup does not prove a defeated book can rejoin the match.
+    Wait-ForGameLog $serverProcess $hostLog "(?s)$firstKnockout.*?BookWarfare: mascot respawned\b" 'mascot respawn after knockout'
     if ($clientProcess.HasExited) { throw "Client exited during handshake. See $clientLog" }
     Write-Host "Packaged multiplayer smoke passed with a listen host, bots and a second player. Logs: $logs"
 } finally {

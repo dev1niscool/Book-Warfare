@@ -6,5 +6,8 @@ void ABWPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) 
     Super::GetLifetimeReplicatedProps(Out);
     DOREPLIFETIME(ABWPlayerState, House);
     DOREPLIFETIME(ABWPlayerState, Streak);
-    DOREPLIFETIME(ABWPlayerState, TotalStamps);
+    DOREPLIFETIME(ABWPlayerState, Kills);
+    DOREPLIFETIME(ABWPlayerState, Deaths);
+    DOREPLIFETIME(ABWPlayerState, Pages);
+    DOREPLIFETIME(ABWPlayerState, RespawnAt);
 }

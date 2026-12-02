@@ -24,7 +24,7 @@ The script finds the Unreal installation registered for the project or the stand
 .\Build-Windows.ps1 -EngineRoot 'D:\Epic Games\UE_5.5'
 ```
 
-The script compiles the editor target, runs the project's Unreal automation tests, cooks and packages a Win64 Development build, then launches a loopback match. The match check starts a round with possessed bots, connects a second game process and checks the client welcome and both player logins. Both processes must load the campus geometry. With both human players idle, a bot must earn a point on the server and the connected client must receive a positive team score. The script prints the paths to the launcher and test reports when it finishes. [Unreal build and packaging operations](https://dev.epicgames.com/documentation/en-us/unreal-engine/build-operations-cooking-packaging-deploying-and-running-projects-in-unreal-engine?application_version=5.5)
+The script compiles the editor target, runs the project's Unreal automation tests, cooks and packages a Win64 Development build, then launches a loopback match. The match check starts a round with possessed bots, connects a second game process and checks the client welcome and both player logins. Both processes must load the campus geometry. With both human players idle, a bot must knock out a rival book mascot, the remote client must receive a positive team score and the server must return a defeated mascot to play. The script prints the paths to the launcher and test reports when it finishes. [Unreal build and packaging operations](https://dev.epicgames.com/documentation/en-us/unreal-engine/build-operations-cooking-packaging-deploying-and-running-projects-in-unreal-engine?application_version=5.5)
 
 ## Play or share
 

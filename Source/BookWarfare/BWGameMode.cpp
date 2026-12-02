@@ -1,5 +1,6 @@
 #include "BWGameMode.h"
-#include "BWBook.h"
+#include "BWInkBolt.h"
+#include "BWMatchText.h"
 #include "BWBotController.h"
 #include "BWCampus.h"
 #include "BWCharacter.h"
@@ -50,15 +51,6 @@ void ABWGameMode::StartPlay()
         State->ForceNetUpdate();
         UE_LOG(LogTemp, Error, TEXT("BookWarfare: campus initialization failed"));
         return;
-    }
-    for (int32 I = 0; I < BWContest::MascotCount; ++I)
-    {
-        if (ABWBook* Book = GetWorld()->SpawnActor<ABWBook>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn))
-        {
-            Books.Add(Book);
-            AvailableAt.Add(0);
-            Editions.Add(I);
-        }
     }
     bCampusReady = true;
     StartRound();
@@ -156,7 +148,7 @@ void ABWGameMode::BalanceRoster()
         Bot->Destroy();
         Bots.RemoveAtSwap(Index);
     }
-    static const TCHAR* Names[] = {TEXT("Prof. Footnote"),TEXT("Dr. Et Al."),TEXT("Office Hours"),TEXT("Dean Dogear"),TEXT("Margin Note"),TEXT("The TA")};
+    static const TCHAR* Names[] = {TEXT("Annenberg Tray"), TEXT("Quad Shuttle"), TEXT("HOLLIS Hold"), TEXT("Lamont Reserve"), TEXT("Widener Folio"), TEXT("Hollis Footnote")};
     while (Bots.Num() < Wanted)
     {
         ABWBotController* Bot = GetWorld()->SpawnActor<ABWBotController>();
@@ -187,17 +179,61 @@ void ABWGameMode::BalanceRoster()
 FTransform ABWGameMode::NextStart()
 {
     const FBWVenue& Field = ABWCampus::GetVenues()[GetGameState<ABWGameState>()->VenueIndex];
-    const double Angle = (++SpawnSerial) * 2.39996323;
-    const FVector Facing(FMath::Cos(Angle), FMath::Sin(Angle), 0);
-    return FTransform((-Facing).Rotation(), Field.Center + Facing * (Field.Radius * .64) + FVector(0,0,108));
+    FTransform Start;
+    for (int32 Attempt = 0; Attempt < 8; ++Attempt)
+    {
+        const double Angle = (++SpawnSerial) * 2.39996323;
+        const FVector Out(FMath::Cos(Angle), FMath::Sin(Angle), 0);
+        Start = FTransform((-Out).Rotation(), Field.Center + Out * (Field.Radius * .70) + FVector(0,0,108));
+        bool bOccupied = false;
+        for (TActorIterator<ABWCharacter> It(GetWorld()); It; ++It)
+        {
+            if (It->IsInPlay() && FVector::DistSquared2D(It->GetActorLocation(), Start.GetLocation()) < 160. * 160.)
+            {
+                bOccupied = true;
+                break;
+            }
+        }
+        if (!bOccupied) break;
+    }
+    return Start;
+}
+
+void ABWGameMode::PlaceOnField(ABWCharacter* Book)
+{
+    const FTransform Start = NextStart();
+    const FRotator Rotation = Start.Rotator();
+    Book->SetActorLocationAndRotation(Start.GetLocation(), Rotation, false, nullptr, ETeleportType::TeleportPhysics);
+    Book->GetCharacterMovement()->StopMovementImmediately();
+    if (AController* Controller = Book->GetController())
+    {
+        Controller->SetControlRotation(Rotation);
+        if (APlayerController* PC = Cast<APlayerController>(Controller)) PC->ClientSetRotation(Rotation);
+    }
+    Book->ForceNetUpdate();
+}
+
+void ABWGameMode::OpenEdition(ABWCharacter* Book)
+{
+    if (ABWPlayerState* PS = Book->GetPlayerState<ABWPlayerState>())
+    {
+        PS->Pages = BWContest::MaxPages;
+        PS->RespawnAt = 0;
+        PS->ShieldUntil = GetWorld()->GetTimeSeconds() + BWContest::ProtectionSeconds;
+        Book->SetDuelState(true, true);
+        PS->ForceNetUpdate();
+    }
 }
 
 void ABWGameMode::RestartPlayer(AController* Player)
 {
     if (!bCampusReady || !IsValid(Player) || Player->GetPawn()) return;
-    AssignHouse(Player->GetPlayerState<ABWPlayerState>());
+    ABWPlayerState* PS = Player->GetPlayerState<ABWPlayerState>();
+    if (!PS || PS->RespawnAt > GetWorld()->GetTimeSeconds()) return;
+    AssignHouse(PS);
     for (int32 Attempt = 0; Attempt < 3 && !Player->GetPawn(); ++Attempt)
         RestartPlayerAtTransform(Player, NextStart());
+    if (ABWCharacter* Book = Cast<ABWCharacter>(Player->GetPawn())) OpenEdition(Book);
 }
 
 void ABWGameMode::StartRound()
@@ -205,14 +241,17 @@ void ABWGameMode::StartRound()
     ABWGameState* State = GetGameState<ABWGameState>();
     ++State->RoundNumber;
     State->VenueIndex = BWContest::Field(State->RoundNumber, ABWCampus::GetVenues().Num());
-    State->CrimsonScore = State->BlueScore = 0;
+    State->RiverKills = State->QuadKills = 0;
+    State->RecentEliminations.Reset();
+    bAnnouncedReadingPeriod = false;
     State->WinningHouse = INDEX_NONE;
     State->bIntermission = false;
     State->PhaseEndsAt = GetWorld()->GetTimeSeconds() + BWContest::RoundSeconds;
     const FBWVenue& Field = ABWCampus::GetVenues()[State->VenueIndex];
-    State->LastBulletin = FString::Printf(TEXT("Office hours at %s. First team to %d!"), *Field.Name, BWContest::Target);
+    State->LastBulletin = FString::Printf(TEXT("Housing Day draw: %s. First to %d mascot kills."), *Field.Name, BWContest::Target);
     ++State->EventId;
     SpawnSerial = 0;
+    for (TActorIterator<ABWInkBolt> It(GetWorld()); It; ++It) It->Destroy();
     for (FConstControllerIterator It = GetWorld()->GetControllerIterator(); It; ++It)
     {
         AController* Controller = It->Get();
@@ -220,36 +259,19 @@ void ABWGameMode::StartRound()
         if (ABWPlayerState* PS = Controller->GetPlayerState<ABWPlayerState>())
         {
             PS->SetScore(0);
-            PS->Streak = PS->TotalStamps = 0;
-            PS->LastStampAt = -100000;
+            PS->Kills = PS->Deaths = PS->Streak = 0;
+            PS->RespawnAt = 0;
             PS->ForceNetUpdate();
         }
-        if (APawn* Pawn = Controller->GetPawn())
+        if (ABWCharacter* Book = Cast<ABWCharacter>(Controller->GetPawn()))
         {
-            const FTransform Start = NextStart();
-            const FRotator Rotation = Start.Rotator();
-            Pawn->SetActorLocationAndRotation(Start.GetLocation(), Rotation, false, nullptr, ETeleportType::TeleportPhysics);
-            if (ABWCharacter* Reader = Cast<ABWCharacter>(Pawn)) Reader->GetCharacterMovement()->StopMovementImmediately();
-            Controller->SetControlRotation(Rotation);
-            if (APlayerController* PC = Cast<APlayerController>(Controller)) PC->ClientSetRotation(Rotation);
+            PlaceOnField(Book);
+            OpenEdition(Book);
         }
         else RestartPlayer(Controller);
     }
-    for (int32 I = 0; I < Books.Num(); ++I) ReturnBook(I);
     State->ForceNetUpdate();
-    UE_LOG(LogTemp, Display, TEXT("BookWarfare: round %d started at %s (%d mascots)"), State->RoundNumber, *Field.Name, Books.Num());
-}
-
-void ABWGameMode::ReturnBook(int32 Slot)
-{
-    const FBWVenue& Field = ABWCampus::GetVenues()[GetGameState<ABWGameState>()->VenueIndex];
-    const int32 Edition = ++Editions[Slot];
-    // Each mascot has its own angular sector to keep neighbouring returns distinct.
-    const double Angle = 2.0 * PI * (Slot + .25 * FMath::Sin(Edition * 1.7)) / Books.Num();
-    const double Radius = Field.Radius * (.39 + .14 * FMath::Cos(Edition * 1.25));
-    const FVector Offset(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius, 135 + 26 * (Edition % 4));
-    Books[Slot]->ResetBook(Field.Center + Offset, Edition % 5 == 0);
-    AvailableAt[Slot] = 0;
+    UE_LOG(LogTemp, Display, TEXT("BookWarfare: round %d started at %s"), State->RoundNumber, *Field.Name);
 }
 
 bool ABWGameMode::IsPlayActive() const
@@ -258,38 +280,51 @@ bool ABWGameMode::IsPlayActive() const
     return bCampusReady && State && !State->bIntermission && GetWorld()->GetTimeSeconds() < State->PhaseEndsAt;
 }
 
-bool ABWGameMode::ClaimBook(ABWCharacter* Reader, ABWBook* Book)
+bool ABWGameMode::HitBook(ABWCharacter* Shooter, ABWCharacter* Target)
 {
-    if (!IsPlayActive() || !IsValid(Reader) || !IsValid(Book) || !Reader->GetController()) return false;
-    ABWPlayerState* PS = Reader->GetPlayerState<ABWPlayerState>();
-    if (!PS || (PS->House != 0 && PS->House != 1)) return false;
-    const int32 Slot = Books.IndexOfByKey(Book);
-    if (Slot == INDEX_NONE || !Book->ClaimOnce()) return false;
+    if (!IsValid(Shooter) || !IsValid(Target) || Shooter == Target || !Shooter->GetController() || !Target->GetController())
+        return false;
+    ABWPlayerState* Attacker = Shooter->GetPlayerState<ABWPlayerState>();
+    ABWPlayerState* Defender = Target->GetPlayerState<ABWPlayerState>();
+    if (!Attacker || !Defender || Attacker->House < 0 || Attacker->House > 1 || Defender->House < 0 || Defender->House > 1)
+        return false;
 
-    const double Now = GetWorld()->GetTimeSeconds();
-    const auto Award = BWContest::Stamp(PS->Streak, Now - PS->LastStampAt, Book->IsSpecial());
-    PS->LastStampAt = Now;
-    PS->Streak = Award.Streak;
-    ++PS->TotalStamps;
-    PS->SetScore(PS->GetScore() + Award.Points);
-    PS->ForceNetUpdate();
-    AvailableAt[Slot] = Now + BWContest::ReturnDelay;
-    if (!bRecordedFirstStamp)
-    {
-        bRecordedFirstStamp = true;
-        UE_LOG(LogTemp, Display, TEXT("BookWarfare: first stamp accepted (%s, +%d)"), *PS->GetPlayerName(), Award.Points);
-    }
+    const auto Hit = BWContest::ResolveHit(Defender->Pages, Attacker->House != Defender->House, Target->IsProtected(),
+                                           Target->IsInPlay() && IsPlayActive());
+    if (!Hit.Accepted) return false;
+    Defender->Pages = Hit.Pages;
+    Defender->ForceNetUpdate();
+    if (!Hit.Kill) return true;
+
+    ++Defender->Deaths;
+    Defender->Streak = 0;
+    Defender->ShieldUntil = 0;
+    Defender->RespawnAt = GetWorld()->GetTimeSeconds() + BWContest::RespawnSeconds;
+    Target->SetDuelState(false, false);
+
+    ++Attacker->Kills;
+    // A bolt already in flight can earn a trade after its caster has been knocked out.
+    if (Shooter->IsInPlay()) ++Attacker->Streak;
+    Attacker->SetScore(Attacker->Kills);
+    Attacker->ForceNetUpdate();
+
     ABWGameState* State = GetGameState<ABWGameState>();
-    int32& Score = PS->House == 0 ? State->CrimsonScore : State->BlueScore;
-    Score += Award.Points;
-    if (Award.Bonus || Book->IsSpecial())
+    int32& TeamKills = Attacker->House == 0 ? State->RiverKills : State->QuadKills;
+    ++TeamKills;
+    if (State->RecentEliminations.Num() >= 4) State->RecentEliminations.RemoveAt(0);
+    State->RecentEliminations.Add(FString::Printf(TEXT("%s  inked  %s"), *Attacker->GetPlayerName(), *Defender->GetPlayerName()));
+    if (BWContest::IsMilestone(Attacker->Streak))
     {
-        const TCHAR* Title = !Award.Bonus ? TEXT("First Edition") : Award.Streak == 3 ? TEXT("Dean's List") :
-            Award.Streak == 5 ? TEXT("Double Major") : TEXT("Tenure Track");
-        State->LastBulletin = FString::Printf(TEXT("%s  /  %s  +%d"), *PS->GetPlayerName(), Title, Award.Points);
+        State->LastBulletin = FString::Printf(TEXT("%s  /  %s  /  %d-kill streak"),
+            *Attacker->GetPlayerName(), *BWMatchText::Streak(Attacker->Streak), Attacker->Streak);
         ++State->EventId;
     }
-    if (Score >= BWContest::Target) EndRound();
+    if (!bRecordedFirstKill)
+    {
+        bRecordedFirstKill = true;
+        UE_LOG(LogTemp, Display, TEXT("BookWarfare: first mascot kill (%s vs %s)"), *Attacker->GetPlayerName(), *Defender->GetPlayerName());
+    }
+    if (TeamKills >= BWContest::Target) EndRound();
     State->ForceNetUpdate();
     return true;
 }
@@ -298,13 +333,12 @@ void ABWGameMode::EndRound()
 {
     ABWGameState* State = GetGameState<ABWGameState>();
     if (State->bIntermission) return;
-    State->WinningHouse = BWContest::Winner(State->CrimsonScore, State->BlueScore);
+    State->WinningHouse = BWContest::Winner(State->RiverKills, State->QuadKills);
     State->bIntermission = true;
     State->PhaseEndsAt = GetWorld()->GetTimeSeconds() + BWContest::RecessSeconds;
-    State->LastBulletin = State->WinningHouse == INDEX_NONE ? TEXT("Joint honours. The field is tied.") :
-        State->WinningHouse == 0 ? TEXT("Crimson Quills take the field!") : TEXT("Blue Margins take the field!");
+    State->LastBulletin = State->WinningHouse == INDEX_NONE ? TEXT("Joint honours. Brain Break before the next field.") :
+        FString::Printf(TEXT("%s win! Brain Break before the next field."), *BWMatchText::Team(State->WinningHouse));
     ++State->EventId;
-    for (ABWBook* Book : Books) Book->ClaimOnce();
     State->ForceNetUpdate();
 }
 
@@ -319,30 +353,35 @@ void ABWGameMode::Refresh()
         return;
     }
     if (State->bIntermission) return;
-    if (Now >= NextRecovery)
+    if (!bAnnouncedReadingPeriod && State->PhaseEndsAt - Now <= 30)
     {
-        NextRecovery = Now + 2;
-        for (FConstControllerIterator It = GetWorld()->GetControllerIterator(); It; ++It)
+        bAnnouncedReadingPeriod = true;
+        State->LastBulletin = TEXT("Reading Period: 30 seconds left on the clock.");
+        ++State->EventId;
+        State->ForceNetUpdate();
+    }
+    for (FConstControllerIterator It = GetWorld()->GetControllerIterator(); It; ++It)
+    {
+        AController* Controller = It->Get();
+        if (!Controller || (!Controller->IsPlayerController() && !Controller->IsA<ABWBotController>())) continue;
+        ABWPlayerState* PS = Controller->GetPlayerState<ABWPlayerState>();
+        if (!PS) continue;
+        ABWCharacter* Book = Cast<ABWCharacter>(Controller->GetPawn());
+        if (!Book)
         {
-            AController* Controller = It->Get();
-            if (!Controller || (!Controller->IsPlayerController() && !Controller->IsA<ABWBotController>())) continue;
-            APawn* Pawn = Controller->GetPawn();
-            if (Pawn && Pawn->GetActorLocation().Z < -800)
-            {
-                const FTransform Start = NextStart();
-                Pawn->SetActorLocationAndRotation(Start.GetLocation(), Start.Rotator(), false, nullptr, ETeleportType::TeleportPhysics);
-                if (ABWCharacter* Reader = Cast<ABWCharacter>(Pawn)) Reader->GetCharacterMovement()->StopMovementImmediately();
-            }
-            else if (!Pawn) RestartPlayer(Controller);
+            RestartPlayer(Controller);
+            continue;
+        }
+        if (!Book->IsInPlay() && PS->RespawnAt > 0 && Now >= PS->RespawnAt)
+        {
+            PlaceOnField(Book);
+            OpenEdition(Book);
+            UE_LOG(LogTemp, Display, TEXT("BookWarfare: mascot respawned (%s)"), *PS->GetPlayerName());
+        }
+        else if (Book->IsInPlay())
+        {
+            if (Book->IsProtected() && Now >= PS->ShieldUntil) Book->SetDuelState(true, false);
+            if (Book->GetActorLocation().Z < -800) PlaceOnField(Book);
         }
     }
-    for (int32 Slot = 0; Slot < Books.Num(); ++Slot)
-        if (AvailableAt[Slot] > 0 && Now >= AvailableAt[Slot]) ReturnBook(Slot);
-    for (APlayerState* Player : State->PlayerArray)
-        if (ABWPlayerState* PS = Cast<ABWPlayerState>(Player))
-            if (PS->Streak && Now - PS->LastStampAt > BWContest::StreakSeconds)
-            {
-                PS->Streak = 0;
-                PS->ForceNetUpdate();
-            }
 }

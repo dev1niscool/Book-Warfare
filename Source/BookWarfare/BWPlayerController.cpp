@@ -79,7 +79,9 @@ public:
                         [
                             SNew(SVerticalBox)
                             + SVerticalBox::Slot().AutoHeight()[ Copy(TEXT("Book-Warfare"),29,Cream,true) ]
-                            + SVerticalBox::Slot().AutoHeight().Padding(0,4,0,14)[ Copy(Session,12,Mint) ]
+                            + SVerticalBox::Slot().AutoHeight().Padding(0,4,0,5)[ Copy(Session,12,Mint) ]
+                            + SVerticalBox::Slot().AutoHeight().Padding(0,0,0,14)
+                            [ Copy(TEXT("Cast at rival books. Each hit loosens a page. Returning an entire edition earns your team a point."),12,Muted) ]
                             + SVerticalBox::Slot().AutoHeight()
                             [
                                 SAssignNew(ResumeButton,SButton).ContentPadding(FMargin(12,7))
@@ -122,7 +124,7 @@ public:
                             + SVerticalBox::Slot().AutoHeight().Padding(0,5,0,0)
                             [ ActionButton(TEXT("Quit to desktop"), &ABWPlayerController::QuitGame) ]
                             + SVerticalBox::Slot().AutoHeight().Padding(0,12,0,0)
-                            [ Copy(TEXT("WASD move   •   Shift sprint   •   Space jump   •   Click stamp   •   Tab scores"),10,Muted) ]
+                            [ Copy(TEXT("WASD move   •   Shift sprint   •   Space jump   •   Hold click to cast   •   Tab scores"),10,Muted) ]
                         ]
                     ]
                 ]
@@ -259,8 +261,8 @@ void ABWPlayerController::QuitGame()
 
 FString ABWPlayerController::GetSessionDescription() const
 {
-    if (GetNetMode() == NM_Standalone) return TEXT("Solo practice with the library staff.");
-    if (GetNetMode() == NM_Client) return TEXT("Connected to a campus match.");
+    if (GetNetMode() == NM_Standalone) return TEXT("Shopping Week  •  Solo practice with rival book bots.");
+    if (GetNetMode() == NM_Client) return TEXT("Connected to a Harvard book match.");
     TArray<FString> Endpoints;
     if (ISocketSubsystem* Sockets = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM))
     {

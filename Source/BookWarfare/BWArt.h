@@ -1,4 +1,4 @@
-// Original geometric prop art and the short-lived paper flourish for a stamp.
+// Shared shapes and local spell feedback for the enchanted books.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -10,6 +10,8 @@ class UInstancedStaticMeshComponent;
 class USceneComponent;
 class USoundWaveProcedural;
 class UStaticMeshComponent;
+class UTextRenderComponent;
+class UWorld;
 
 namespace BWArt
 {
@@ -21,22 +23,29 @@ namespace BWArt
     FColor HouseColor(int32 House);
 }
 
+UENUM()
+enum class EBWInkCue : uint8
+{
+    Cast, Surface, Page, Rebind
+};
+
 UCLASS(NotPlaceable, Transient)
-class BOOKWARFARE_API ABWStampEffect : public AActor
+class BOOKWARFARE_API ABWInkFlourish : public AActor
 {
     GENERATED_BODY()
 public:
-    ABWStampEffect();
-    // The entry point is cosmetic. A result of 0 = dry stamp, 1 = return, 2 = first edition.
-    void Start(const FVector& From, const FVector& To, uint8 Result, int32 House, bool bHearStamp);
+    ABWInkFlourish();
+    static void Play(UWorld* World, const FVector& Where, int32 House, EBWInkCue Cue, bool bHear);
     virtual void Tick(float DeltaSeconds) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 private:
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Tickets;
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Foil;
+    void Start(int32 House, EBWInkCue Cue, bool bHear);
+    void Animate();
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Ink;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Orbit;
+    UPROPERTY() TObjectPtr<UTextRenderComponent> Mark;
     UPROPERTY() TObjectPtr<UAudioComponent> Sound;
     UPROPERTY(Transient) TObjectPtr<USoundWaveProcedural> Voice;
-    FVector OriginOffset = FVector::ZeroVector;
     float Age = 0.f;
-    uint8 StampResult = 0;
+    EBWInkCue Accent = EBWInkCue::Cast;
 };

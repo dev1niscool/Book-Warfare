@@ -2,7 +2,7 @@
   "FileVersion": 3,
   "EngineAssociation": "5.5",
   "Category": "Games",
-  "Description": "A first-person campus sport about returning extremely overdue books.",
+  "Description": "A first-person enchanted-book team deathmatch on a surveyed Harvard campus.",
   "Modules": [{ "Name": "BookWarfare", "Type": "Runtime", "LoadingPhase": "Default" }],
   "Plugins": [{ "Name": "ProceduralMeshComponent", "Enabled": true }]
 }

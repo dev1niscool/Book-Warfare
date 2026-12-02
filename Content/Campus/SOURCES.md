@@ -1,6 +1,6 @@
 # The Cambridge campus in Book-Warfare
 
-The game ships a 1.52 km by 2.26 km section of Cambridge, Massachusetts, extending from the Charles River Houses through Harvard Square and Harvard Yard to Cambridge Common and the Radcliffe Quadrangle. Every machine reads the same local survey. The twelve sport venues use named outdoor courts, lawns and squares from this map. [Machine-readable counts, SHA-256 and field coordinates](Survey.json)
+The game ships a 1.52 km by 2.26 km section of Cambridge, Massachusetts, extending from the Charles River Houses through Harvard Square and Harvard Yard to Cambridge Common and the Radcliffe Quadrangle. Every machine reads the same local survey. The twelve play areas use named outdoor courts, lawns and squares from this map. [Machine-readable counts, SHA-256 and field coordinates](Survey.json)
 
 | Source | What appears in the game |
 |---|---|
@@ -11,9 +11,24 @@ The game ships a 1.52 km by 2.26 km section of Cambridge, Massachusetts, extendi
 | OpenStreetMap contributors | The walkway and planting layout includes 477 grass polygons and the recorded Tercentenary Theatre path outline. Underlying geographic data © OpenStreetMap contributors, licensed under ODbL 1.0. The linked source and the exporter below provide the machine-readable data and transformations. [Attribution and license](https://www.openstreetmap.org/copyright) · [Lawn source data](https://github.com/dev1niscool/harvard-simulator/blob/3e7425cff3eb7766dd7de9458cae1443a17e6bf6/assets/environment/lawns.json) |
 | Harvard walking simulator | Photo-registered Yard façades, Widener’s colonnade and steps, Memorial Church, river-house elevations and towers, Kirkland and the Lampoon, clubhouses, Harvard Square details and Yard gates. Physical sashes use the walkthrough’s wall texture coordinates. Authored material swatches supply the sport’s reduced colour palette. The package contains geometry and colours. The linked archives identify individual reference photographs and credits. [Architecture reference catalogue](https://github.com/dev1niscool/harvard-simulator/tree/3e7425cff3eb7766dd7de9458cae1443a17e6bf6/research) · [Photo sources](https://github.com/dev1niscool/harvard-simulator/tree/3e7425cff3eb7766dd7de9458cae1443a17e6bf6/assets/references) |
 
-## What changes for the sport
+## Street lights
 
-Buildings retain their measured local heights and horizontal positions. Streets, paths and lawns share a level play surface. The lighting, tree silhouettes, painted match circles and palette are original sport art. Street furniture and fine architectural trim have been simplified. Each marked circle has at least one metre of additional clearance from the surveyed building footprints, low blocking architecture, water, road margins and tree trunks. The guarantee describes the ground-level play area.
+The City of Cambridge street-light inventory has 1,213 records inside the survey boundary at GIS revision `9a0353813758da85bad9fe43076a9889526817fe`. Book Warfare models the 1,124 poles in three profiles photographed in the city’s lighting study. The other 89 records have a different or unspecified fixture type. A pole’s location, head type and lamp count come from its city record. The native table retains the municipal pole ID beside every row. [Pinned municipal GeoJSON](https://github.com/cambridgegis/cambridgegis_data/blob/9a0353813758da85bad9fe43076a9889526817fe/Infra/Street_Lights/INFRA_StreetLights.geojson)
+
+| Recorded head type | Poles | Lamp heads |
+| --- | ---: | ---: |
+| Cobrahead | 926 | 935 |
+| Acorn | 145 | 233 |
+| 1907 teardrop | 53 | 53 |
+| **Total** | **1,124** | **1,221** |
+
+The city’s photographs show the cobrahead’s rising silver arm, the cast post and rounded lens used in Harvard Square, and the downward-hanging 1907 teardrop. The game uses original simplified models of those silhouettes. Heights and dimensions are illustrative, and arm directions are estimated from the nearest mapped street. The poles use five batches of instanced geometry without collision or individual light actors. [Cambridge Lighting Study, page 11](https://www.cambridgema.gov/-/media/files/cdd/climate/lightingstudy/lighting_study_2010.pdf#page=11)
+
+The native fixture table ships independently of `Survey.bwm`. To reproduce it, run `python Tools/export_streetlights.py ../harvard-simulator/assets/world.json` with the pinned walkthrough checkout. Add `--check` to compare it with the table in this revision. [Municipal field definitions](https://www.cambridgema.gov/gis/gisdatadictionary/infra/infra_streetlights)
+
+## The playable map
+
+Buildings retain their measured local heights and horizontal positions. Streets, paths and lawns share a level play surface. The lighting, tree silhouettes, painted match circles and palette are original to the game. Street furniture and fine architectural trim have been simplified. Each marked circle has at least one metre of additional clearance from the surveyed building footprints, low blocking architecture, water, road margins and tree trunks. The guarantee describes the ground-level play area.
 
 The coordinate origin is 42.371° N, 71.117° W. East and south are Unreal X and Y. One survey metre equals 100 Unreal centimetres. The packed file contains independently indexed render sections and separate collision sections in spatial tiles. Climate, lighting, leaf shape, pane lighting and camera appearance are artistic choices.
 

@@ -1,139 +1,238 @@
 #include "BWCharacter.h"
 #include "BWArt.h"
-#include "BWBook.h"
 #include "BWGameMode.h"
-#include "BWGameState.h"
+#include "BWInkBolt.h"
+#include "BWPlayerController.h"
 #include "BWPlayerState.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Components/TextRenderComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
+#include "Net/UnrealNetwork.h"
 
 namespace
 {
     constexpr float WalkSpeed = 625.f;
     constexpr float RunSpeed = 965.f;
-    constexpr double StampInterval = .42;
-    const FVector HandRest(47,21,-23);
+    const FVector QuillRest(57,26,-8);
+    const FVector BindingCentre(0,0,37);
 }
 
 ABWCharacter::ABWCharacter()
 {
     bReplicates = true;
+    // Hidden, non-colliding books still need to deliver their reshelving/return state.
+    bAlwaysRelevant = true;
     PrimaryActorTick.bCanEverTick = true;
     bUseControllerRotationYaw = true;
-    GetCapsuleComponent()->InitCapsuleSize(36.f, 92.f);
+    GetCapsuleComponent()->InitCapsuleSize(36.f,92.f);
+    GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility,ECR_Ignore);
     BaseEyeHeight = 64.f;
-    UCharacterMovementComponent* Movement = GetCharacterMovement();
+    auto* Movement = GetCharacterMovement();
     Movement->bOrientRotationToMovement = false;
     Movement->MaxWalkSpeed = WalkSpeed;
     Movement->JumpZVelocity = 500.f;
     Movement->AirControl = .35f;
     Movement->MaxStepHeight = 50.f;
     Movement->SetWalkableFloorAngle(62.f);
-    Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Courier eyes"));
+    Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Spellbook view"));
     Camera->SetupAttachment(RootComponent);
     Camera->SetRelativeLocation(FVector(0,0,BaseEyeHeight));
     Camera->bUsePawnControlRotation = true;
     Camera->FieldOfView = 91.f;
 
-    Hand = CreateDefaultSubobject<USceneComponent>(TEXT("Stamp hand"));
-    Hand->SetupAttachment(Camera);
-    Hand->SetRelativeLocation(HandRest);
-    Uniform = CreateDefaultSubobject<USceneComponent>(TEXT("Book courier"));
-    Uniform->SetupAttachment(RootComponent);
+    BookTarget = CreateDefaultSubobject<USphereComponent>(TEXT("Binding"));
+    BookTarget->SetupAttachment(RootComponent);
+    BookTarget->SetRelativeLocation(BindingCentre);
+    BookTarget->InitSphereRadius(46.f);
+    BookTarget->SetCollisionObjectType(ECC_WorldDynamic);
+    BookTarget->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    BookTarget->SetCollisionResponseToAllChannels(ECR_Ignore);
+    BookTarget->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
+    BookTarget->SetGenerateOverlapEvents(false);
+    BookTarget->SetCanEverAffectNavigation(false);
+
+    Book = CreateDefaultSubobject<USceneComponent>(TEXT("Enchanted open volume"));
+    Book->SetupAttachment(BookTarget);
+    LeftLeaf = CreateDefaultSubobject<USceneComponent>(TEXT("Left hinge"));
+    RightLeaf = CreateDefaultSubobject<USceneComponent>(TEXT("Right hinge"));
+    LeftLeaf->SetupAttachment(Book);
+    RightLeaf->SetupAttachment(Book);
+    Quill = CreateDefaultSubobject<USceneComponent>(TEXT("Floating quill"));
+    Quill->SetupAttachment(Camera);
+    Quill->SetRelativeLocation(QuillRest);
+
     using BWArt::EShape;
     auto Add = [this](USceneComponent* Parent,TArray<TObjectPtr<UStaticMeshComponent>>& Finish,
-        const TCHAR* Name, EShape Shape, FVector At, FVector Size, FRotator Rotation=FRotator::ZeroRotator)
+        const TCHAR* Name,EShape Shape,FVector At,FVector Size,FRotator Rotation=FRotator::ZeroRotator)
     {
         UStaticMeshComponent* Part = BWArt::Shape(this,Name,Shape,Parent,At,Size,Rotation);
-        if (Parent == Hand.Get())
+        if (Parent == Quill.Get())
         {
             Part->SetOnlyOwnerSee(true);
             Part->SetCastShadow(false);
         }
-        else
-        {
-            Part->SetOwnerNoSee(true);
-        }
+        else Part->SetOwnerNoSee(true);
         Finish.Add(Part);
+        return Part;
     };
 
-    // An oversized brass library date stamp, with a knurled band and a turned wooden handle.
-    Add(Hand,Lacquer,TEXT("Vulcanised stamp face"),EShape::Block,FVector(0,0,-2),FVector(20,14,3));
-    Add(Hand,Wood,TEXT("Mahogany stamp base"),EShape::Block,FVector(0,0,.4),FVector(21,15,3));
-    Add(Hand,Brass,TEXT("Brass upper plate"),EShape::Block,FVector(0,0,2.3),FVector(18,13,.9));
-    Add(Hand,Brass,TEXT("Flared ferrule"),EShape::Cylinder,FVector(0,0,4),FVector(8,8,3.5));
-    Add(Hand,Wood,TEXT("Handle neck"),EShape::Cylinder,FVector(0,0,7.2),FVector(5,5,6));
-    Add(Hand,HouseTrim,TEXT("Oxblood grip"),EShape::Sphere,FVector(0,0,12),FVector(12,10,8));
-    Add(Hand,Brass,TEXT("Brass handle button"),EShape::Cylinder,FVector(0,0,15.7),FVector(4,4,.8));
-    Add(Hand,Brass,TEXT("Drawer nameplate"),EShape::Block,FVector(-10.6,0,.5),FVector(.5,11,2.4));
-    UTextRenderComponent* Label = CreateDefaultSubobject<UTextRenderComponent>(TEXT("Library stamp engraving"));
-    Label->SetupAttachment(Hand);
-    Label->SetRelativeLocationAndRotation(FVector(-10.88,0,.5),FRotator(0,180,0));
-    Label->SetHorizontalAlignment(EHTA_Center);
-    Label->SetVerticalAlignment(EVRTA_TextCenter);
-    Label->SetWorldSize(2.25f);
-    Label->SetText(FText::FromString(TEXT("OVERDUE")));
-    Label->SetTextRenderColor(FColor(49,35,41));
-    Label->SetOnlyOwnerSee(true);
-    Label->SetCastShadow(false);
-    Label->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Add(Hand,Leather,TEXT("Gloved palm"),EShape::Sphere,FVector(-5,6.5,6),FVector(13,10,11));
-    Add(Hand,HouseTrim,TEXT("Jacket cuff"),EShape::Cylinder,FVector(-8,10,1),FVector(11,11,10),FRotator(0,0,-31));
+    // Both book clubs use gold on a dark field. The shapes remain legible on a warded cover.
+    auto AddClubSeal = [&](USceneComponent* Parent,const TCHAR* Label,FVector Centre,float Width,float Face)
+    {
+        const FString Prefix(Label);
+        Add(Parent,Ink,*(Prefix+TEXT(" enamel")),EShape::Block,Centre,FVector(Width*.07,Width,Width*.76));
+        const FVector Surface = Centre+FVector(Face*Width*.06,0,0);
+        static constexpr float WaveZ[] = {0.f,.12f,.16f,.08f,-.08f,-.16f,-.12f,0.f};
+        for (int32 I=0; I<UE_ARRAY_COUNT(WaveZ)-1; ++I)
+        {
+            const FVector A(0,Width*(-.39f+.11f*I),Width*WaveZ[I]);
+            const FVector B(0,Width*(-.39f+.11f*(I+1)),Width*WaveZ[I+1]);
+            const FVector Segment = B-A;
+            const FRotator Tilt = FQuat::FindBetweenNormals(FVector::RightVector,Segment.GetSafeNormal()).Rotator();
+            Add(Parent,RiverSeal,*FString::Printf(TEXT("%s wave %d"),Label,I),EShape::Block,
+                Surface+(A+B)*.5,FVector(Width*.05,Segment.Size()+Width*.055,Width*.095),Tilt);
+        }
+        for (int32 Row : {-1,1}) for (int32 Column : {-1,1})
+            Add(Parent,QuadSeal,*FString::Printf(TEXT("%s quad %d %d"),Label,Row,Column),EShape::Block,
+                Surface+FVector(0,Column*Width*.155,Row*Width*.155),FVector(Width*.05,Width*.235,Width*.235));
+    };
 
-    // Other couriers are walking library volumes in mortarboards, with a canvas dispatch bag.
-    Add(Uniform,HouseTrim,TEXT("Clothbound coat"),EShape::Block,FVector(0,0,-18),FVector(35,50,62));
-    Add(Uniform,Brass,TEXT("Gilt jacket border"),EShape::Block,FVector(17.7,0,-40),FVector(1,46,2));
-    Add(Uniform,Parchment,TEXT("Book block"),EShape::Block,FVector(1,0,37),FVector(39,49,43));
-    Add(Uniform,HouseTrim,TEXT("Back book board"),EShape::Block,FVector(-18,0,37),FVector(5,53,48));
-    Add(Uniform,Lacquer,TEXT("Cloth spine"),EShape::Block,FVector(0,-24,37),FVector(43,5,47));
-    Add(Uniform,Lacquer,TEXT("Mortarboard cap"),EShape::Cylinder,FVector(0,0,62),FVector(45,45,8));
-    Add(Uniform,Lacquer,TEXT("Mortarboard square"),EShape::Block,FVector(0,0,68),FVector(51,51,3),FRotator(0,35,0));
-    Add(Uniform,Brass,TEXT("Tassel cord"),EShape::Cylinder,FVector(0,31,60),FVector(2.8,2.8,18));
-    Add(Uniform,Brass,TEXT("Silk tassel"),EShape::Cone,FVector(0,31,48),FVector(7,7,10));
-    Add(Uniform,Leather,TEXT("Dispatch bag"),EShape::Block,FVector(-3,26,-21),FVector(28,11,27),FRotator(-8,0,0));
-    Add(Uniform,Leather,TEXT("Dispatch strap"),EShape::Block,FVector(18.5,0,-13),FVector(2.5,6,63),FRotator(0,0,35));
-    Add(Uniform,Brass,TEXT("Bag clasp"),EShape::Block,FVector(-1,32,-18),FVector(8,2,5));
+    Add(Book,Covers,TEXT("Rounded book spine"),EShape::Cylinder,FVector::ZeroVector,FVector(9,9,76));
     for (int32 Side : {-1,1})
     {
+        USceneComponent* Leaf = Side < 0 ? LeftLeaf.Get() : RightLeaf.Get();
         const FString Prefix = Side < 0 ? TEXT("Left ") : TEXT("Right ");
-        Add(Uniform,Lacquer,*(Prefix+TEXT("ink eye")),EShape::Sphere,FVector(21,Side*10,40),FVector(3,5,8));
-        Add(Uniform,HouseTrim,*(Prefix+TEXT("sleeve")),EShape::Sphere,FVector(0,Side*29,-13),FVector(17,17,40));
-        Add(Uniform,Leather,*(Prefix+TEXT("mitten")),EShape::Sphere,FVector(4,Side*29,-35),FVector(16,15,14));
-        Add(Uniform,Lacquer,*(Prefix+TEXT("trouser")),EShape::Cylinder,FVector(0,Side*14,-62),FVector(17,17,28));
-        Add(Uniform,Leather,*(Prefix+TEXT("loafer")),EShape::Sphere,FVector(5,Side*14,-80),FVector(31,18,17));
+        auto LeafPart = [&](TArray<TObjectPtr<UStaticMeshComponent>>& Finish,const TCHAR* Name,EShape Shape,
+            FVector At,FVector Size,FRotator Rotation=FRotator::ZeroRotator)
+        {
+            return Add(Leaf,Finish,*(Prefix+Name),Shape,At,Size,Rotation);
+        };
+        LeafPart(Covers,TEXT("clothbound board"),EShape::Block,FVector(-3,Side*20,0),FVector(5,43,72));
+        LeafPart(Paper,TEXT("cut fore-edge"),EShape::Block,FVector(1.5,Side*19.5,0),FVector(5,38,66));
+        for (int32 End : {-1,1})
+        {
+            LeafPart(Gilt,End < 0 ? TEXT("lower fillet") : TEXT("upper fillet"),EShape::Block,
+                FVector(4.2,Side*19.5,End*27.5),FVector(.9,30,1.3));
+            LeafPart(Gilt,End < 0 ? TEXT("lower cover tooling") : TEXT("upper cover tooling"),EShape::Block,
+                FVector(-5.7,Side*20,End*28),FVector(.9,29,1.1));
+        }
+        if (Side > 0)
+        {
+            AddClubSeal(Leaf,TEXT("Cover crest"),FVector(-6.1,20,0),21.f,-1.f);
+            AddClubSeal(Leaf,TEXT("Bookplate crest"),FVector(4.75,23,19),10.f,1.f);
+        }
+        else LeafPart(Gilt,TEXT("back cover lozenge"),EShape::Block,FVector(-5.7,Side*20,0),
+            FVector(.9,9,9),FRotator(0,0,45));
+        LeafPart(Eyes,TEXT("eye"),EShape::Sphere,FVector(6,Side*13,8),FVector(9,15,20));
+        LeafPart(Ink,TEXT("pupil"),EShape::Sphere,FVector(10,Side*13,8),FVector(5,7.5,11));
+        LeafPart(Eyes,TEXT("glint"),EShape::Sphere,FVector(12,Side*13-1.4,11),FVector(2,2.5,3));
+        for (int32 Row=0; Row<3; ++Row)
+        {
+            const float Width = 15.f+4.f*Row;
+            LeafPart(Ink,*FString::Printf(TEXT("printed line %d"),Row),EShape::Block,
+                FVector(4.3,Side*(7+Width*.5),-8-4*Row),FVector(.8,Width,1));
+        }
+        LeafPart(Covers,TEXT("silk bookmark"),EShape::Block,FVector(1,Side*29,-37),
+            FVector(1.5,4,14),FRotator(0,0,Side*10));
     }
+    for (int32 Index=0; Index<3; ++Index)
+    {
+        Add(Book,Tabs,*FString::Printf(TEXT("Enchanted page tab %d"),Index),EShape::Block,
+            FVector(0,(Index-1)*12,37),FVector(3,7,9),FRotator(0,0,15));
+    }
+
+    // A floating two-tone feather, open ink vial and little brass nib, seen from the binding.
+    Add(Quill,Gilt,TEXT("Self-writing nib"),EShape::Cone,FVector(1,0,-3),FVector(3,3,9),FRotator(163,0,-18));
+    Add(Quill,Gilt,TEXT("Feather shaft"),EShape::Cylinder,FVector(-1,2,6),FVector(1.25,1.25,17),FRotator(-16,0,-13));
+    for (int32 Index=0; Index<5; ++Index)
+    {
+        const float Height=5.f+Index*2.1f;
+        const float Width=6.7f-Index*.7f;
+        for (int32 Side : {-1,1})
+        {
+            Add(Quill,Side<0 ? Paper : Covers,*FString::Printf(TEXT("Feather vane %d %d"),Index,Side),
+                EShape::Sphere,FVector(-1.2-.53*Index,1.9+Index*.6+Side*Width*.31,Height),
+                FVector(2,Width,6),FRotator(-15,0,Side*-34));
+        }
+    }
+    Add(Quill,Covers,TEXT("Enchanted ink vial"),EShape::Sphere,FVector(0,0,-12),FVector(9,9,8));
+    Add(Quill,Gilt,TEXT("Floating vial rim"),EShape::Cylinder,FVector(0,0,-8.45),FVector(6,6,1.6));
+    Add(Quill,Ink,TEXT("Pool of ink"),EShape::Cylinder,FVector(0,0,-7.55),FVector(4.4,4.4,.35));
+    AddClubSeal(Quill,TEXT("Ink vial seal"),FVector(-4.2,0,-11.8),6.f,-1.f);
 }
 
 void ABWCharacter::BeginPlay()
 {
     Super::BeginPlay();
-    if (GetNetMode() == NM_DedicatedServer) return;
-    auto Paint = [](const TArray<TObjectPtr<UStaticMeshComponent>>& Parts, FColor Color)
+    if (GetNetMode() != NM_DedicatedServer)
     {
-        for (UStaticMeshComponent* Part : Parts) BWArt::Tint(Part,Color);
-    };
-    Paint(Parchment,FColor(249,227,181));
-    Paint(Lacquer,FColor(40,43,59));
-    Paint(Wood,FColor(136,64,44));
-    Paint(Brass,FColor(235,186,91));
-    Paint(Leather,FColor(80,54,59));
-    UpdateLivery();
+        auto Paint = [](const TArray<TObjectPtr<UStaticMeshComponent>>& Parts,FColor Color)
+        {
+            for (UStaticMeshComponent* Part : Parts) BWArt::Tint(Part,Color);
+        };
+        Paint(Paper,FColor(250,229,182));
+        Paint(Ink,FColor(40,39,62));
+        Paint(Gilt,FColor(235,185,91));
+        Paint(Eyes,FColor(255,253,230));
+        Paint(Tabs,FColor(245,190,81));
+        Paint(RiverSeal,FColor(255,216,121));
+        Paint(QuadSeal,FColor(255,216,121));
+        UpdateAppearance();
+    }
+    OnRep_DuelState();
 }
 
-void ABWCharacter::UpdateLivery()
+void ABWCharacter::UpdateAppearance()
 {
     const ABWPlayerState* State = GetPlayerState<ABWPlayerState>();
     const int32 House = State && State->House == 1 ? 1 : 0;
-    if (House == PaintedHouse) return;
-    for (UStaticMeshComponent* Part : HouseTrim) BWArt::Tint(Part,BWArt::HouseColor(House));
-    PaintedHouse = House;
+    if (House != PaintedHouse || IsProtected() != bPaintedWard)
+    {
+        const FColor CoverColor = IsProtected() ? FColor(246,211,140) : BWArt::HouseColor(House);
+        for (UStaticMeshComponent* Cover : Covers) BWArt::Tint(Cover,CoverColor);
+        for (UStaticMeshComponent* Mark : RiverSeal) Mark->SetVisibility(House == 0);
+        for (UStaticMeshComponent* Mark : QuadSeal) Mark->SetVisibility(House == 1);
+        PaintedHouse = House;
+        bPaintedWard = IsProtected();
+    }
+    const int32 Pages = State ? State->Pages : 3;
+    if (VisibleTabs != Pages)
+    {
+        for (int32 I=0; I<Tabs.Num(); ++I) Tabs[I]->SetVisibility(I < Pages);
+        VisibleTabs = Pages;
+    }
+}
+
+void ABWCharacter::SetDuelState(bool bActive,bool bProtected)
+{
+    if (!HasAuthority()) return;
+    DuelFlags = bActive ? (bProtected ? 3 : 1) : 0;
+    OnRep_DuelState();
+    ForceNetUpdate();
+}
+
+void ABWCharacter::OnRep_DuelState()
+{
+    SetActorHiddenInGame(!IsInPlay());
+    SetActorEnableCollision(IsInPlay());
+    auto* Movement = GetCharacterMovement();
+    if (!IsInPlay())
+    {
+        EndCasting();
+        Movement->StopMovementImmediately();
+        Movement->DisableMovement();
+        Movement->MaxWalkSpeed = WalkSpeed;
+    }
+    else if (Movement->MovementMode == MOVE_None)
+    {
+        Movement->SetMovementMode(MOVE_Walking);
+    }
 }
 
 void ABWCharacter::SetupPlayerInputComponent(UInputComponent* Input)
@@ -147,17 +246,18 @@ void ABWCharacter::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction(TEXT("Jump"),IE_Released,this,&ACharacter::StopJumping);
     Input->BindAction(TEXT("Sprint"),IE_Pressed,this,&ABWCharacter::BeginSprint);
     Input->BindAction(TEXT("Sprint"),IE_Released,this,&ABWCharacter::EndSprint);
-    Input->BindAction(TEXT("Stamp"),IE_Pressed,this,&ABWCharacter::TryStamp);
+    Input->BindAction(TEXT("Fire"),IE_Pressed,this,&ABWCharacter::BeginCasting);
+    Input->BindAction(TEXT("Fire"),IE_Released,this,&ABWCharacter::EndCasting);
 }
 
 void ABWCharacter::MoveForward(float Axis)
 {
-    if (Controller && Axis != 0.f) AddMovementInput(FRotator(0,GetControlRotation().Yaw,0).Vector(),Axis);
+    if (IsInPlay() && Controller && Axis != 0.f) AddMovementInput(FRotator(0,GetControlRotation().Yaw,0).Vector(),Axis);
 }
 
 void ABWCharacter::MoveRight(float Axis)
 {
-    if (Controller && Axis != 0.f)
+    if (IsInPlay() && Controller && Axis != 0.f)
         AddMovementInput(FRotationMatrix(FRotator(0,GetControlRotation().Yaw,0)).GetUnitAxis(EAxis::Y),Axis);
 }
 
@@ -166,7 +266,7 @@ void ABWCharacter::EndSprint() { SetSprint(false); }
 
 void ABWCharacter::SetSprint(bool bSprint)
 {
-    GetCharacterMovement()->MaxWalkSpeed = bSprint ? RunSpeed : WalkSpeed;
+    GetCharacterMovement()->MaxWalkSpeed = bSprint && IsInPlay() ? RunSpeed : WalkSpeed;
     if (!HasAuthority()) ServerSetSprint(bSprint);
 }
 
@@ -180,88 +280,107 @@ FVector ABWCharacter::GetPawnViewLocation() const
     return GetActorLocation() + FVector(0,0,BaseEyeHeight);
 }
 
-void ABWCharacter::TryStamp()
+FVector ABWCharacter::GetAimPoint() const { return BookTarget->GetComponentLocation(); }
+
+void ABWCharacter::BeginCasting()
 {
-    if (!Controller || (!HasAuthority() && !IsLocallyControlled())) return;
+    bHoldingFire = true;
+    TryFire();
+}
+
+void ABWCharacter::EndCasting() { bHoldingFire = false; }
+
+void ABWCharacter::TryFire()
+{
+    if (!Controller || !IsInPlay() || IsProtected() || (!HasAuthority() && !IsLocallyControlled())) return;
     const double Now = GetWorld()->GetTimeSeconds();
-    if (Now - LastLocalStamp < StampInterval) return;
-    LastLocalStamp = Now;
+    // A small input-side margin allows consecutive casts to arrive with ordinary network jitter.
+    const double Interval = FireInterval + (HasAuthority() ? 0.0 : .025);
+    if (Now - LastLocalCast < Interval) return;
+    LastLocalCast = Now;
     const FVector Direction = GetControlRotation().Vector();
-    if (IsLocallyControlled() && IsPlayerControlled()) HandPress = 1.f;
-    if (HasAuthority()) ResolveStamp(Direction);
-    else ServerTryStamp(Direction);
+    if (HasAuthority()) CastInk(Direction);
+    else ServerTryFire(Direction);
 }
 
-void ABWCharacter::ServerTryStamp_Implementation(FVector_NetQuantizeNormal Direction)
+void ABWCharacter::ServerTryFire_Implementation(FVector_NetQuantizeNormal Direction)
 {
-    // Unreal routes this RPC through the owning player's pawn. Eye position and
-    // book identity are never supplied by a client. Allow for delayed view rotation.
     if (!Controller || Direction.ContainsNaN()) return;
-    const FVector UnitDirection = Direction.GetSafeNormal();
-    if (FVector::DotProduct(UnitDirection,GetControlRotation().Vector()) < .5) return;
-    ResolveStamp(UnitDirection);
+    const FVector Unit = Direction.GetSafeNormal();
+    if (FVector::DotProduct(Unit,GetControlRotation().Vector()) < .5) return;
+    CastInk(Unit);
 }
 
-void ABWCharacter::ResolveStamp(const FVector& Direction)
+void ABWCharacter::CastInk(const FVector& Direction)
 {
     ABWGameMode* Match = GetWorld()->GetAuthGameMode<ABWGameMode>();
+    const ABWPlayerState* State = GetPlayerState<ABWPlayerState>();
     const double Now = GetWorld()->GetTimeSeconds();
-    if (!Match || !Match->IsPlayActive() || Now - LastAuthorityStamp < StampInterval) return;
-    LastAuthorityStamp = Now;
-    const FVector Eyes = GetPawnViewLocation();
-    FCollisionQueryParams Query(SCENE_QUERY_STAT(LibraryStamp),true,this);
-    FHitResult Hit;
-    uint8 Result = 0;
-    FVector End = Eyes+Direction*115.f;
-    if (GetWorld()->LineTraceSingleByChannel(Hit,Eyes,Eyes+Direction*StampRange,ECC_Visibility,Query))
+    if (!Match || !Match->IsPlayActive() || !State || (State->House != 0 && State->House != 1) ||
+        !IsInPlay() || IsProtected() || Now - LastAuthorityCast < FireInterval) return;
+    LastAuthorityCast = Now;
+
+    FActorSpawnParameters Spawn;
+    Spawn.Instigator = this;
+    Spawn.Owner = this;
+    Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    const FVector Origin = GetPawnViewLocation();
+    if (ABWInkBolt* Bolt = GetWorld()->SpawnActor<ABWInkBolt>(ABWInkBolt::StaticClass(),Origin,Direction.Rotation(),Spawn))
     {
-        if (ABWBook* Book = Cast<ABWBook>(Hit.GetActor()); Book && Book->IsAvailable())
-        {
-            const FVector OldCenter = Book->GetAimPoint();
-            const uint8 AcceptedResult = Book->IsSpecial() ? 2 : 1;
-            if (Match->ClaimBook(this,Book))
-            {
-                End = OldCenter;
-                Result = AcceptedResult;
-            }
-        }
+        Bolt->Launch(Origin,Direction,State->House);
+        PlayInkCue(Origin+Direction*45.f,EBWInkCue::Cast);
     }
-    MulticastStamp(End,Result);
 }
 
-void ABWCharacter::MulticastStamp_Implementation(FVector_NetQuantize End, uint8 Result)
+void ABWCharacter::PlayInkCue(FVector Where,EBWInkCue Cue)
+{
+    const ABWPlayerState* State = GetPlayerState<ABWPlayerState>();
+    if (HasAuthority() && State) MulticastInkCue(Where,uint8(Cue),uint8(State->House));
+}
+
+void ABWCharacter::MulticastInkCue_Implementation(FVector_NetQuantize Where,uint8 Cue,uint8 House)
 {
     if (GetNetMode() == NM_DedicatedServer) return;
     const bool bOurView = IsLocallyControlled() && IsPlayerControlled();
-    const FVector Eyes = GetPawnViewLocation();
-    const FRotator Aim = (FVector(End)-Eyes).Rotation();
-    const FVector From = bOurView ? Hand->GetComponentLocation() : Eyes + Aim.RotateVector(FVector(35,22,-20));
-    FActorSpawnParameters Spawn;
-    Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-    if (ABWStampEffect* Effect = GetWorld()->SpawnActor<ABWStampEffect>(ABWStampEffect::StaticClass(),End,FRotator::ZeroRotator,Spawn))
+    const EBWInkCue Effect = EBWInkCue(Cue);
+    FVector At = Where;
+    if (Effect == EBWInkCue::Cast && bOurView)
     {
-        const ABWPlayerState* State = GetPlayerState<ABWPlayerState>();
-        Effect->Start(From,End,Result,State ? State->House : 0,bOurView);
+        At = Quill->GetComponentLocation();
+        QuillDip = 1.f;
     }
+    ABWInkFlourish::Play(GetWorld(),At,House,Effect,bOurView);
 }
 
 void ABWCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if (GetNetMode() == NM_DedicatedServer) return;
-    UpdateLivery();
+    if (bHoldingFire)
+    {
+        const auto* PC = Cast<ABWPlayerController>(Controller);
+        if (!PC || PC->IsFieldMenuOpen() || !IsInPlay()) EndCasting();
+        else TryFire();
+    }
+    if (GetNetMode() == NM_DedicatedServer || !IsInPlay()) return;
+    UpdateAppearance();
     const float Motion = FMath::Min(1.f,float(GetVelocity().Size2D())/RunSpeed);
-    StepPhase += DeltaSeconds * (4.f+8.f*Motion);
+    FloatPhase += DeltaSeconds * (2.7f+1.6f*Motion);
+    Book->SetRelativeLocationAndRotation(FVector(0,0,4*FMath::Sin(FloatPhase)),
+        FRotator(3*FMath::Sin(FloatPhase*.6f),0,3*FMath::Cos(FloatPhase*.79f)));
+    const float OpenAngle = 17+8*FMath::Sin(FloatPhase*1.75f);
+    LeftLeaf->SetRelativeRotation(FRotator(0,-OpenAngle,0));
+    RightLeaf->SetRelativeRotation(FRotator(0,OpenAngle,0));
     if (IsLocallyControlled() && IsPlayerControlled())
     {
-        HandPress = FMath::Max(0.f,HandPress-DeltaSeconds*4.8f);
-        const float Down = FMath::Sin(PI*HandPress);
-        const FVector Offset(-1.6*Down,.8*Motion*FMath::Sin(StepPhase),.8*Motion*FMath::Cos(2*StepPhase)-4.*Down);
-        Hand->SetRelativeLocationAndRotation(HandRest+Offset,FRotator(-6-16*Down,-11,-6));
+        QuillDip = FMath::Max(0.f,QuillDip-DeltaSeconds*3.8f);
+        const float Dip = FMath::Sin(PI*QuillDip);
+        Quill->SetRelativeLocationAndRotation(QuillRest+FVector(1.4*Dip,.9*FMath::Sin(FloatPhase),
+            .7*FMath::Cos(FloatPhase)-2.8*Dip),FRotator(9*Dip,-10,-8+7*Dip));
     }
-    else
-    {
-        Uniform->SetRelativeLocationAndRotation(FVector(0,0,Motion*1.8*FMath::Sin(2*StepPhase)),
-            FRotator(0,0,Motion*3*FMath::Sin(StepPhase)));
-    }
+}
+
+void ABWCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const
+{
+    Super::GetLifetimeReplicatedProps(Out);
+    DOREPLIFETIME(ABWCharacter,DuelFlags);
 }

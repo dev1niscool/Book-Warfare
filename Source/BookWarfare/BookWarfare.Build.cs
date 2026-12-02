@@ -6,6 +6,6 @@ public class BookWarfare : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "AIModule", "ProceduralMeshComponent" });
-        PrivateDependencyModuleNames.AddRange(new[] { "Slate", "SlateCore", "Sockets" });
+        PrivateDependencyModuleNames.AddRange(new[] { "Slate", "SlateCore", "Sockets", "PhysicsCore" });
     }
 }

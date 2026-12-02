@@ -5,7 +5,6 @@
 #include "GameFramework/GameModeBase.h"
 #include "BWGameMode.generated.h"
 
-class ABWBook;
 class ABWCharacter;
 class ABWPlayerState;
 
@@ -20,25 +19,22 @@ public:
     virtual void RestartPlayer(AController* Player) override;
     virtual void PostLogin(APlayerController* NewPlayer) override;
     virtual void Logout(AController* Exiting) override;
-    bool ClaimBook(ABWCharacter* Reader, ABWBook* Book);
+    bool HitBook(ABWCharacter* Shooter, ABWCharacter* Target);
     bool IsPlayActive() const;
-    const TArray<TObjectPtr<ABWBook>>& GetBooks() const { return Books; }
 
 private:
-    UPROPERTY() TArray<TObjectPtr<ABWBook>> Books;
-    TArray<double> AvailableAt;
-    TArray<int32> Editions;
     FTimerHandle Clock;
     int32 SpawnSerial = 0;
     bool bCampusReady = false;
-    bool bRecordedFirstStamp = false;
-    double NextRecovery = 0;
+    bool bRecordedFirstKill = false;
+    bool bAnnouncedReadingPeriod = false;
 
     void BalanceRoster();
     void AssignHouse(ABWPlayerState* Reader) const;
     void StartRound();
     void EndRound();
     void Refresh();
-    void ReturnBook(int32 Slot);
     FTransform NextStart();
+    void PlaceOnField(ABWCharacter* Book);
+    void OpenEdition(ABWCharacter* Book);
 };

@@ -3,6 +3,9 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -42,35 +45,75 @@ namespace
         Part->SetMobility(EComponentMobility::Movable);
     }
 
-    // A rubber thump followed by an ascending library-desk bell chord.
-    // Samples are computed once. Each voice gets its own playback queue.
-    TArray<int16> MakeClip(uint8 Result)
+    constexpr float FlourishTime = .58f;
+    constexpr int32 AudioRate = 22050;
+
+    struct FInkAccent
     {
-        constexpr int32 Rate = 22050;
-        const int32 Count = FMath::RoundToInt(Rate * (Result == 0 ? .14f : .44f));
-        TArray<int16> Clip;
-        Clip.SetNumUninitialized(Count);
-        for (int32 I = 0; I < Count; ++I)
+        const TCHAR* Glyph;
+        int32 Drops;
+        int32 Dashes;
+        float Radius;
+        float GlyphSize;
+        float Notes[4];
+        int32 NoteCount;
+    };
+
+    const FInkAccent& GetAccent(EBWInkCue Cue)
+    {
+        static const FInkAccent Cast{TEXT(""), 4, 8, 16.f, 0.f, {587.33f}, 1};
+        static const FInkAccent Surface{TEXT(""), 7, 10, 30.f, 0.f, {440.f, 329.63f}, 2};
+        static const FInkAccent Page{TEXT("!"), 9, 12, 45.f, 23.f, {659.25f, 830.61f}, 2};
+        static const FInkAccent Rebind{TEXT("\u00B6"), 14, 16, 63.f, 35.f, {523.25f, 659.25f, 783.99f, 1046.50f}, 4};
+        switch (Cue)
         {
-            const float T = float(I) / Rate;
-            float S = .45f * FMath::Exp(-52.f*T) * FMath::Sin(2.f*PI*(122.f*T-130.f*T*T));
-            if (Result)
-            {
-                const int32 Notes = Result == 2 ? 3 : 2;
-                for (int32 N = 0; N < Notes; ++N)
-                {
-                    const float A = T - .033f - .054f * N;
-                    if (A < 0.f) continue;
-                    constexpr float Hz[] = {659.25f, 830.61f, 1108.73f};
-                    const float Phase = 2.f*PI*Hz[N]*A;
-                    S += .19f*(1.f-FMath::Exp(-155.f*A))*FMath::Exp(-14.f*A)*
-                        (FMath::Sin(Phase) + .16f*FMath::Sin(2.02f*Phase));
-                }
-            }
-            const float Fade = FMath::Min(1.f, (Count-I)/180.f);
-            Clip[I] = int16(FMath::Clamp(S * Fade, -1.f, 1.f) * 30000.f);
+        case EBWInkCue::Surface: return Surface;
+        case EBWInkCue::Page: return Page;
+        case EBWInkCue::Rebind: return Rebind;
+        default: return Cast;
         }
-        return Clip;
+    }
+
+    TArray<int16> MakeChime(EBWInkCue Cue)
+    {
+        const FInkAccent& Style = GetAccent(Cue);
+        const float Spacing = .057f;
+        const float Duration = .21f + Spacing * (Style.NoteCount - 1);
+        TArray<int16> Samples;
+        Samples.SetNumUninitialized(FMath::RoundToInt(Duration * AudioRate));
+        for (int32 I = 0; I < Samples.Num(); ++I)
+        {
+            const float Time = float(I) / AudioRate;
+            float Value = 0.f;
+            for (int32 Note = 0; Note < Style.NoteCount; ++Note)
+            {
+                const float T = Time - Note * Spacing;
+                if (T <= 0.f) continue;
+                // A gently rising nib whistle, with two softer glass harmonics.
+                const float Phase = 2.f * PI * Style.Notes[Note] * (T - .003f * (1.f - FMath::Exp(-35.f * T)));
+                const float Envelope = (1.f - FMath::Exp(-310.f * T)) * FMath::Exp(-19.f * T);
+                Value += Envelope * (.29f * FMath::Sin(Phase) + .065f * FMath::Sin(2.f * Phase)
+                    + .034f * FMath::Sin(3.03f * Phase));
+            }
+            const float Fade = FMath::Min(1.f, (Samples.Num() - I) / 160.f);
+            Samples[I] = int16(30000.f * FMath::Clamp(Value * Fade, -1.f, 1.f));
+        }
+        return Samples;
+    }
+
+    const TArray<int16>& Chime(EBWInkCue Cue)
+    {
+        static const TArray<int16> Cast = MakeChime(EBWInkCue::Cast);
+        static const TArray<int16> Surface = MakeChime(EBWInkCue::Surface);
+        static const TArray<int16> Page = MakeChime(EBWInkCue::Page);
+        static const TArray<int16> Rebind = MakeChime(EBWInkCue::Rebind);
+        switch (Cue)
+        {
+        case EBWInkCue::Surface: return Surface;
+        case EBWInkCue::Page: return Page;
+        case EBWInkCue::Rebind: return Rebind;
+        default: return Cast;
+        }
     }
 }
 
@@ -88,7 +131,7 @@ UStaticMeshComponent* BWArt::Shape(AActor* Owner, FName Name, EShape Kind, UScen
 void BWArt::Tint(UStaticMeshComponent* Part, FColor Color)
 {
     if (!Part) return;
-    // Shared immutable swatches let matching books, gowns and confetti use the same material.
+    // Shared immutable swatches let matching books, quills and ink use the same material.
     static TMap<uint32,TWeakObjectPtr<UMaterialInstanceDynamic>> Swatches;
     auto& Swatch = Swatches.FindOrAdd(Color.ToPackedARGB());
     if (!Swatch.IsValid())
@@ -107,78 +150,128 @@ FColor BWArt::HouseColor(int32 House)
     return House == 1 ? FColor(39, 135, 181) : FColor(180, 44, 72);
 }
 
-ABWStampEffect::ABWStampEffect()
+ABWInkFlourish::ABWInkFlourish()
 {
     PrimaryActorTick.bCanEverTick = true;
     bReplicates = false;
-    RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Paper burst"));
-    Tickets = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Borrower slips"));
-    Foil = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Foil flecks"));
-    for (UInstancedStaticMeshComponent* Batch : {Tickets.Get(), Foil.Get()})
-    {
-        Batch->SetupAttachment(RootComponent);
-        SetShapeDefaults(Batch, BWArt::EShape::Block);
-        Batch->SetCastShadow(false);
-    }
-    Sound = CreateDefaultSubobject<UAudioComponent>(TEXT("Original desk bell"));
+    RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Spell punctuation"));
+    Ink = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Violet or turquoise ink pearls"));
+    Orbit = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Gilt pen strokes"));
+    Ink->SetupAttachment(RootComponent);
+    SetShapeDefaults(Ink, BWArt::EShape::Sphere);
+    Ink->SetCastShadow(false);
+    Orbit->SetupAttachment(RootComponent);
+    SetShapeDefaults(Orbit, BWArt::EShape::Block);
+    Orbit->SetCastShadow(false);
+
+    Mark = CreateDefaultSubobject<UTextRenderComponent>(TEXT("Margin annotation"));
+    Mark->SetupAttachment(RootComponent);
+    Mark->SetHorizontalAlignment(EHTA_Center);
+    Mark->SetVerticalAlignment(EVRTA_TextCenter);
+    Mark->SetCastShadow(false);
+    Mark->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Mark->SetCanEverAffectNavigation(false);
+    Sound = CreateDefaultSubobject<UAudioComponent>(TEXT("Quill chime"));
     Sound->SetupAttachment(RootComponent);
     Sound->bAutoActivate = false;
 }
 
-void ABWStampEffect::Start(const FVector& From, const FVector& To, uint8 Result, int32 House, bool bHearStamp)
+void ABWInkFlourish::Play(UWorld* World, const FVector& Where, int32 House, EBWInkCue Cue, bool bHear)
 {
-    SetActorLocation(To);
-    OriginOffset = From-To;
-    StampResult = Result;
-    BWArt::Tint(Tickets, Result == 2 ? FColor(255, 195, 53) : FColor(253, 242, 207));
-    BWArt::Tint(Foil, BWArt::HouseColor(House));
-    const int32 PaperCount = Result == 0 ? 3 : (Result == 2 ? 19 : 11);
-    for (int32 I = 0; I < PaperCount; ++I)
-        Tickets->AddInstance(FTransform::Identity);
-    if (Result) for (int32 I = 0; I < 7; ++I) Foil->AddInstance(FTransform::Identity);
-    if (bHearStamp)
+    if (!World || World->GetNetMode() == NM_DedicatedServer) return;
+    FActorSpawnParameters Spawn;
+    Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    if (ABWInkFlourish* Effect = World->SpawnActor<ABWInkFlourish>(ABWInkFlourish::StaticClass(),
+        Where, FRotator::ZeroRotator, Spawn))
     {
-        static const TArray<int16> Dry = MakeClip(0), Regular = MakeClip(1), Rare = MakeClip(2);
-        const TArray<int16>& Clip = Result == 0 ? Dry : (Result == 2 ? Rare : Regular);
+        Effect->Start(House, Cue, bHear);
+    }
+}
+
+void ABWInkFlourish::Start(int32 House, EBWInkCue Cue, bool bHear)
+{
+    Accent = Cue;
+    const FInkAccent& Style = GetAccent(Cue);
+    BWArt::Tint(Ink, House == 1 ? FColor(78, 220, 255) : FColor(195, 126, 255));
+    BWArt::Tint(Orbit, Cue == EBWInkCue::Rebind ? FColor(255, 201, 74) : FColor(253, 239, 185));
+    for (int32 I = 0; I < Style.Drops; ++I) Ink->AddInstance(FTransform::Identity);
+    for (int32 I = 0; I < Style.Dashes; ++I) Orbit->AddInstance(FTransform::Identity);
+    Mark->SetVisibility(Style.GlyphSize > 0.f);
+    if (Style.GlyphSize > 0.f)
+    {
+        Mark->SetText(FText::FromString(Style.Glyph));
+        Mark->SetTextRenderColor(FColor(255, 231, 143));
+        Mark->SetWorldSize(Style.GlyphSize);
+    }
+    if (bHear)
+    {
+        const TArray<int16>& Clip = Chime(Cue);
         Voice = NewObject<USoundWaveProcedural>(this);
-        Voice->SetSampleRate(22050); Voice->NumChannels = 1; Voice->Duration = float(Clip.Num()) / 22050.f;
+        Voice->SetSampleRate(AudioRate);
+        Voice->NumChannels = 1;
+        Voice->Duration = float(Clip.Num()) / AudioRate;
         Voice->bLooping = false;
-        Voice->QueueAudio(reinterpret_cast<const uint8*>(Clip.GetData()), Clip.Num()*sizeof(int16));
+        Voice->QueueAudio(reinterpret_cast<const uint8*>(Clip.GetData()), Clip.Num() * sizeof(int16));
         Sound->SetSound(Voice);
         Sound->SetVolumeMultiplier(.55f);
         Sound->Play();
     }
-    Tick(0.f);
-    SetLifeSpan(.55f);
+    Animate();
+    SetLifeSpan(FlourishTime);
 }
 
-void ABWStampEffect::Tick(float DeltaSeconds)
+void ABWInkFlourish::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     Age += DeltaSeconds;
-    for (int32 I = 0; I < Tickets->GetInstanceCount(); ++I)
+    Animate();
+}
+
+void ABWInkFlourish::Animate()
+{
+    const FInkAccent& Style = GetAccent(Accent);
+    const float T = FMath::Clamp(Age / FlourishTime, 0.f, 1.f);
+    const float Travel = 1.f - FMath::Square(1.f - T);
+    const float Fade = 1.f - T;
+    for (int32 I = 0; I < Ink->GetInstanceCount(); ++I)
     {
-        const float T = FMath::Clamp(Age/.53f, 0.f, 1.f);
-        const float Angle = I*2.39996f;
-        const float Radius = (StampResult ? 95.f : 19.f) * (1.f-FMath::Square(1.f-T));
-        const FVector Position(FMath::Cos(Angle)*Radius, FMath::Sin(Angle)*Radius,
-            (I%3+1)*27.f*T-68.f*T*T);
-        const FVector Size = FVector(.16,.076,.012)*(1.f-T);
-        Tickets->UpdateInstanceTransform(I,FTransform(FRotator(360.f*T+I*22.f, I*53.f, 190.f*T), Position, Size),
-            false,I==Tickets->GetInstanceCount()-1);
+        const float Angle = I * 2.39996f + .6f * Travel;
+        const float Radius = Style.Radius * (.48f + (I % 4) * .16f) * Travel;
+        const FVector Position(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius,
+            Style.Radius * ((.4f + .19f * (I % 3)) * Travel - .57f * T * T));
+        const float Size = (.038f + .014f * (I % 3)) * Fade;
+        const FRotator Tilt(20.f + 95.f * T, FMath::RadiansToDegrees(Angle), 0.f);
+        Ink->UpdateInstanceTransform(I, FTransform(Tilt, Position, FVector(1.55f, 1.f, 1.f) * Size),
+            false, I + 1 == Ink->GetInstanceCount());
     }
-    for (int32 I = 0; I < Foil->GetInstanceCount(); ++I)
+
+    // A tilted, broken ellipse reads like a single calligraphic stroke in space.
+    const float Radius = Style.Radius * (.12f + .88f * Travel);
+    for (int32 I = 0; I < Orbit->GetInstanceCount(); ++I)
     {
-        const float T = FMath::Clamp(Age/.19f*1.6f-I*.085f, 0.f, 1.f);
-        const FVector Position = FMath::Lerp(OriginOffset, FVector::ZeroVector, T) +
-            FVector(0., 0., 35.f*FMath::Sin(PI*T));
-        const FVector Size = FVector(.15,.044,.044)*FMath::Sin(PI*T);
-        Foil->UpdateInstanceTransform(I,FTransform(OriginOffset.Rotation(), Position, Size),
-            false,I==Foil->GetInstanceCount()-1);
+        const float Angle = (2.f * PI * I) / Style.Dashes + .56f * Travel;
+        const float X = FMath::Cos(Angle), Y = FMath::Sin(Angle);
+        const FVector Position(X * Radius, Y * Radius * .78f, Y * Radius * .64f);
+        const FRotator Tangent = FVector(-Y, X * .78f, X * .64f).Rotation();
+        const FVector Size(2.f * PI * Radius / Style.Dashes * .78f * Fade / 100.f, .019f * Fade, .019f * Fade);
+        Orbit->UpdateInstanceTransform(I, FTransform(Tangent, Position, Size), false, I + 1 == Orbit->GetInstanceCount());
+    }
+
+    if (Style.GlyphSize > 0.f)
+    {
+        Mark->SetRelativeLocation(FVector(0.f, 0.f, Style.GlyphSize * (.4f + Travel)));
+        Mark->SetRelativeScale3D(FVector(FMath::Min(1.f, .62f + 3.f * T) * FMath::Min(1.f, Fade * 4.f)));
+        if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+        {
+            FVector Eye;
+            FRotator Look;
+            PC->GetPlayerViewPoint(Eye, Look);
+            Mark->SetWorldRotation((Eye - Mark->GetComponentLocation()).Rotation());
+        }
     }
 }
 
-void ABWStampEffect::EndPlay(const EEndPlayReason::Type Reason)
+void ABWInkFlourish::EndPlay(const EEndPlayReason::Type Reason)
 {
     if (Sound) Sound->Stop();
     Super::EndPlay(Reason);

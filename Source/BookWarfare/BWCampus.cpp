@@ -1,4 +1,5 @@
 #include "BWCampus.h"
+#include "BWCampusFixtures.h"
 
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -335,7 +336,13 @@ void ABWCampus::BeginPlay()
         return;
     }
     bSurveyReady = true;
-    if (bRender) Daylight->RecaptureSky();
+    if (bRender)
+    {
+        BWCampusFixtures::AddStreetLights(*this, TreeStem, TreeCrown,
+            Paint(this,SurveyMaterial,FColor(57,67,68)), Paint(this,SurveyMaterial,FColor(147,155,159)),
+            Paint(this,SurveyMaterial,FColor(230,221,192)));
+        Daylight->RecaptureSky();
+    }
     UE_LOG(LogBWCampus, Display, TEXT("Campus survey ready: %u tiles, %u source building footprints, %u trees, %d fields."),
            TileCount, FootprintCount, TreeCount, GetVenues().Num());
 }
