@@ -1,5 +1,5 @@
 {
-  "source_revision": "3e7425cff3eb7766dd7de9458cae1443a17e6bf6",
+  "source_revision": "ac999a0fdb13f481cf12efcc0429fded90c7ede3",
   "source_footprints": 2766,
   "source_3d_mesh_records": 2739,
   "source_3d_triangles": 317321,
@@ -9,14 +9,14 @@
   "pitch_markings": 576,
   "municipal_parks": 43,
   "osm_lawns": 477,
-  "source_texture_swatches": 265,
+  "source_texture_swatches": 263,
   "architecture_layers": {
-    "Campus architecture": 533021,
+    "Campus architecture": 545936,
     "Yard monuments": 13453,
-    "House architecture": 25727,
-    "Western river elevations": 9893,
-    "Eastern river elevations": 28735,
-    "Western house details": 11790,
+    "House architecture": 54304,
+    "Western river elevations": 31197,
+    "Eastern river elevations": 67209,
+    "Western house details": 22612,
     "Corridor landmarks": 9014,
     "Clubhouse exteriors": 12297,
     "Roof caps": 952,
@@ -26,13 +26,20 @@
     "Harvard Square": 24361,
     "Measured roof forms": 100
   },
-  "source_registered_window_positions": 41326,
+  "mather_material_triangles": {
+    "concrete": 3050,
+    "glass": 2040,
+    "joinery": 12458,
+    "exposed aggregate": 4402,
+    "brick": 1272
+  },
+  "source_registered_window_positions": 39109,
   "trees": 8210,
   "tiles": 120,
-  "visible_triangles": 1269001,
-  "collision_triangles": 332301,
-  "bytes": 20537774,
-  "sha256": "e41d35a673b3a66136b11194deb1d5ad9ea48e81c748b30c6b19097c48201dac",
+  "visible_triangles": 1354321,
+  "collision_triangles": 356491,
+  "bytes": 21747416,
+  "sha256": "331389c4a3d6381abd265b3d06aa33c24942498fa2922fc45360606148b6c1c6",
   "venues": [
     {
       "name": "Tercentenary Theatre",

@@ -28,9 +28,54 @@ PALETTE = {
     'ground': '90916f', 'green': '7e9d70', 'turf': '86a976', 'water': '568f9e',
     'ripple': '86afad', 'road': '62656b', 'concrete': 'c1bbac', 'brick walk': 'b5917e',
     'earth path': 'aa987d', 'aggregate': 'b8af98', 'road paint': 'd5bf87',
+    # Architectural concrete has separate material ids from masonry and paving.
+    'concrete shadow': '77766f', 'concrete weathered': '98968c',
+    'concrete board-formed': 'b6b2a5', 'concrete pale': 'cecbbf',
+    'aggregate ochre': '9e8066', 'aggregate warm': 'a88c73', 'aggregate buff': 'b39b82',
+    'bronze frame': '625349',
+    'smoked glass': '414a50', 'gray glass': '59656c', 'muted glass': '78817e',
+    'white enamel': 'faf9f5', 'silver gray': 'b5b4ad',
 }
 NAMES = list(PALETTE)
 P = {k: i for i, k in enumerate(NAMES)}
+ARCHITECTURAL_CONCRETE = ('concrete shadow', 'concrete weathered', 'concrete board-formed', 'concrete pale')
+EXPOSED_AGGREGATE = ('aggregate ochre', 'aggregate warm', 'aggregate buff')
+HOUSE_JOINERY = ('charcoal', 'slate', 'pewter', 'granite', 'amber', 'sandstone', 'limestone', 'bronze frame', 'ivory')
+HOUSE_BRICK = ('umber', 'brownstone', 'crimson brick', 'warm brick', 'terracotta', 'deep red')
+HOUSE_GLASS = ('smoked glass', 'gray glass', 'blue glass', 'teal glass', 'muted glass')
+PAVEMENT = ('ground', 'green', 'turf', 'water', 'ripple', 'road', 'concrete', 'brick walk', 'earth path', 'aggregate', 'road paint')
+
+
+def house_surface_family(path, house_key):
+    stem = Path(path).stem.lower()
+    if path == 'assets/textures/eliot-clock-face.webp':
+        return ('white enamel', 'ivory', 'silver gray', 'granite', 'pewter', 'slate', 'amber')
+    if path == 'assets/houses/new-quincy-brick.webp':
+        return HOUSE_BRICK
+    if house_key.startswith('mather'):
+        # On the measured tower ends this photograph is cropped exclusively
+        # to the small stairwell lights behind the concrete jambs.
+        if path == 'assets/houses/concrete-end.webp':
+            return HOUSE_GLASS
+        if 'aggregate' in house_key:
+            return EXPOSED_AGGREGATE
+        if house_key == 'mather/solid':
+            return HOUSE_JOINERY
+        if 'concrete' in stem or 'concrete' in house_key or 'precast' in house_key:
+            return ARCHITECTURAL_CONCRETE
+        if 'brick' in stem or 'brick' in house_key:
+            return HOUSE_BRICK
+        if any(tag in (stem + ' ' + house_key) for tag in ('glazing', 'glass', 'ribbon', 'lobby')):
+            return HOUSE_GLASS
+    if path == 'assets/river-east-fronts/mather-brick.webp':
+        return HOUSE_BRICK
+    if path in ('assets/textures/concrete.webp', 'assets/textures/facade-concrete.webp',
+                'assets/east-house-details/board-concrete.webp',
+                'assets/river-east-fronts/mather-concrete.webp'):
+        return ARCHITECTURAL_CONCRETE
+    return None
+
+
 # These seeds come from the walkthrough's sourced outdoor viewpoints. The final
 # centre may slide within its courtyard to give all roles an unobstructed ring.
 VENUES = [
@@ -114,34 +159,88 @@ def bake(source, faces_path):
     lawns = json.loads((source / 'assets/environment/lawns.json').read_bytes())
     info = json.loads(Path(str(faces_path) + '.json').read_bytes())
     face_type = np.dtype([('p', '<f4', (3, 3)), ('texture', '<u2'), ('rgb', 'u1', 3),
-                          ('solid', 'u1'), ('sample', 'u1', 2)])
+                          ('flags', 'u1'), ('sample', 'u1', 2)])
     faces = np.fromfile(faces_path, face_type)
     assert len(faces) == sum(info['totals'].values())
     rgb = faces['rgb'].astype('float32')
     geometry = faces['p'].copy()
     face_area2 = np.linalg.norm(np.cross(geometry[:,1]-geometry[:,0], geometry[:,2]-geometry[:,0]),axis=1)
-    texture_files = []
+    palette = np.array([tuple(bytes.fromhex(hexcode)) for hexcode in PALETTE.values()], dtype='uint8')
+    weight = np.array([.9, 1.1, .8])
+    def palette_match(colors, choices):
+        ids = np.array([P[key] for key in choices], dtype='uint8')
+        nearest = cKDTree(palette[ids] * weight).query(colors * weight)[1]
+        return ids[nearest]
+    texture_files = set()
+    swatches = {}
+    house_keys = info.get('houseKeys', [''] * len(info['materials']))
+    if len(house_keys) != len(info['materials']):
+        raise ValueError('House material catalogue does not match texture ids')
     for texid, name in enumerate(info['materials']):
         if not name: continue
         path = source / name
         if not path.is_file():
             raise FileNotFoundError(f'Unresolved authored material {name}')
-        with Image.open(path) as image:
-            bitmap = np.array(image.convert('RGB').resize((32,32), Image.Resampling.BILINEAR))
+        if name not in swatches:
+            with Image.open(path) as image:
+                size = 128 if name == 'assets/textures/eliot-clock-face.webp' else 32
+                swatches[name] = np.array(image.convert('RGB').resize((size,size), Image.Resampling.BILINEAR))
+        bitmap = swatches[name]
         # Use the median wall colour on broad planes. Small glass, slate and timber
         # details retain colour variation from their authored UV coordinates.
         pick = np.flatnonzero(faces['texture'] == texid)
-        u, v = (faces['sample'][pick].astype('uint16') // 8).T
+        u, v = (faces['sample'][pick].astype('uint16') * len(bitmap) // 256).T
         median = np.median(bitmap, axis=(0,1))
         detail = np.where((face_area2[pick] < 3)[:,None], .6, .1)
+        detail[(faces['flags'][pick] & 2) != 0] = .95
         rgb[pick] *= (detail * bitmap[v,u] + (1-detail) * median) / 255
-        texture_files.append(name)
-    palette = np.array([tuple(bytes.fromhex(hexcode)) for hexcode in PALETTE.values()], dtype='uint8')
-    # Quantize in perceptually weighted RGB to limit draw calls per spatial tile.
-    finder = cKDTree(palette[:20] * [0.9,1.1,.8])
-    surface_mat = finder.query(rgb * [0.9,1.1,.8])[1].astype('uint8')
+        texture_files.add(name)
+    # Most buildings use a common twenty-colour palette. Preserve source
+    # material identity on authored House walls even when their RGBs overlap.
+    surface_mat = palette_match(rgb, NAMES[:20])
+    mather_counts = {}
+    for texid, (name, house_key) in enumerate(zip(info['materials'], house_keys)):
+        if name == 'assets/houses/leverett-grid.webp' and house_key.startswith('leverett/'):
+            pick = np.flatnonzero(faces['texture'] == texid)
+            uv = faces['sample'][pick].astype('float32') / 256
+            u, v = uv[:, 0] * 660, uv[:, 1] * 250
+            glazed = np.zeros(len(pick), dtype=bool)
+            for left,top,right,bottom in ((240,114,286,183),(300,105,424,209),(435,113,477,177)):
+                glazed |= (u>left) & (u<right) & (v>top) & (v<bottom)
+            i = pick[glazed]
+            surface_mat[i] = palette_match(rgb[i], HOUSE_GLASS)
+            continue
+        if name == 'assets/houses/quincy-windows.webp' and house_key.startswith('quincy/'):
+            pick = np.flatnonzero((faces['texture'] == texid) & ((faces['flags'] & 2) != 0))
+            if len(pick):
+                surface_mat[pick] = palette_match(rgb[pick], HOUSE_GLASS)
+            continue
+        # The 64 Linnaean Street entrance uses one registered photo swatch for
+        # three folded bays. Its left 24.7% is glazing and the projecting part is brick.
+        if name == 'assets/houses/currier-glass.webp':
+            pick = np.flatnonzero(faces['texture'] == texid)
+            u, v = faces['sample'][pick].T
+            pane = (u > 0) & (u < 63)
+            face = (u > 63)
+            photo = swatches[name][v // 8, u // 8]
+            surface_mat[pick[pane]] = palette_match(photo[pane], HOUSE_GLASS)
+            surface_mat[pick[face]] = palette_match(photo[face], HOUSE_BRICK)
+            surface_mat[pick[~(face | pane)]] = P['bronze frame']
+            continue
+        family = house_surface_family(name, house_key)
+        if family is None:
+            continue
+        pick = np.flatnonzero(faces['texture'] == texid)
+        if not len(pick):
+            continue
+        surface_mat[pick] = palette_match(rgb[pick], family)
+        if house_key.startswith('mather'):
+            categories = {ARCHITECTURAL_CONCRETE:'concrete', EXPOSED_AGGREGATE:'exposed aggregate',
+                          HOUSE_BRICK:'brick', HOUSE_GLASS:'glass', HOUSE_JOINERY:'joinery'}
+            usage = categories[family]
+            mather_counts[usage] = mather_counts.get(usage, 0) + len(pick)
     pieces = [(geometry, surface_mat)]
-    collision = geometry[faces['solid'] != 0]
+    collision = geometry[(faces['flags'] & 1) != 0]
     panes = np.fromfile(str(faces_path) + '.panes', '<f4').reshape(-1,9)
     panes = np.unique(np.round(panes, 3), axis=0)
     cx, cy, cz, tx, ty, nx, ny, width, height = panes.T
@@ -321,6 +420,7 @@ def bake(source, faces_path):
                 source_surfaces=len(world['surfaces']),source_road_and_path_centerlines=len(world['roads']),
                 road_markings=dashes,pitch_markings=len(pitch)//2,municipal_parks=len(world['parks']),osm_lawns=len(lawns['lawns']),
                 source_texture_swatches=len(texture_files),architecture_layers=info['totals'],
+                mather_material_triangles=mather_counts,
                 source_registered_window_positions=count,trees=len(trees),tiles=len(chunks),
                 visible_triangles=int((mat!=255).sum()),collision_triangles=int((mat==255).sum()),
                 bytes=len(payload),sha256=hashlib.sha256(payload).hexdigest(),venues=venues)

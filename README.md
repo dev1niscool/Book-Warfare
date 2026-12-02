@@ -73,16 +73,16 @@ The game uses the continuous Harvard map from the walkthrough. The twelve outdoo
 
 | What the packaged campus contains | Count |
 | --- | ---: |
-| Visible triangles | 1,269,001 |
-| Collision triangles | 332,301 |
+| Visible triangles | 1,354,321 |
+| Collision triangles | 356,491 |
 | Spatial tiles | 120 |
 | Placed trees | 8,210 |
 | Surveyed street-light poles | 1,124 |
 | Lamp heads on those poles | 1,221 |
-| Registered window positions used by the exporter | 41,326 |
+| Registered window positions used by the exporter | 39,109 |
 | Source municipal 3D mesh records | 2,739 |
 
-The exporter measured each field against buildings, gate piers, trees, roads and water to place respawning books in clear space. The manifest records the source revision, field coordinates, geometry counts and SHA-256 hash of the packaged survey. [Survey manifest](Content/Campus/Survey.json) · [Data credits and export method](Content/Campus/SOURCES.md) · [Original walkthrough and source atlas](https://github.com/dev1niscool/harvard-simulator/tree/3e7425cff3eb7766dd7de9458cae1443a17e6bf6)
+The exporter measured each field against buildings, gate piers, trees, roads and water to place respawning books in clear space. The manifest records the source revision, field coordinates, geometry counts and SHA-256 hash of the packaged survey. [Survey manifest](Content/Campus/Survey.json) · [Data credits and export method](Content/Campus/SOURCES.md) · [Original walkthrough and source atlas](https://github.com/dev1niscool/harvard-simulator/tree/ac999a0fdb13f481cf12efcc0429fded90c7ede3)
 
 ## Design and verification
 

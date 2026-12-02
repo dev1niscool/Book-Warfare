@@ -37,7 +37,16 @@ function campusMaterial() {
         diffuseColor.rgb*=1.+close*(shade-.5)*.065;
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.52,.44,.37),joint*(brick?.32:.14));
       }
-      if(id>=11. && id<=13.){
+      // These four survey materials are poured concrete in sun and shade.
+      // Long form-board impressions run across the wall without masonry joints.
+      if(id>=31. && id<=34. && close>.001 && abs(surveyNormal.y)<.45){
+        float board=surveyPosition.y*5.8;
+        float aa=max(fwidth(board),.012);
+        float groove=1.-smoothstep(0.,aa+.042,min(fract(board),1.-fract(board)));
+        float fade=close*(1.-smoothstep(.22,.65,aa));
+        diffuseColor.rgb*=1.-.06*groove*fade;
+      }
+      if((id>=11. && id<=13.) || (id>=39. && id<=41.)){
         float reflectivity=pow(1.-abs(dot(normalize(cameraPosition-surveyPosition),normalize(surveyNormal))),2.);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.56,.66),reflectivity*.27);
       }

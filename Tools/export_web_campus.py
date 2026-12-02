@@ -10,6 +10,7 @@ import re
 import struct
 import zlib
 import numpy as np
+from export_campus import P, PAVEMENT
 
 ROOT = Path(__file__).resolve().parents[1]
 DEST = ROOT / 'web/public/campus'
@@ -46,6 +47,10 @@ def main():
     offset+=4*nc
     coarse=[]; catalogue=[]; collision=[]; coll_flags=[]
     nbase=ndetail=0
+    ground_ids = {P[key] for key in PAVEMENT}
+    terrain_collision = {P[key]: 1 for key in ('ground', 'green', 'turf')}
+    terrain_collision[P['water']] = 2
+    terrain_collision.update({P[key]: 3 for key in ('road', 'concrete', 'brick walk', 'earth path', 'aggregate')})
 
     for _ in range(nt):
         tx,tz,groups=struct.unpack_from('<iiI',raw,offset); offset+=12
@@ -55,16 +60,16 @@ def main():
             mat,nv,ni=struct.unpack_from('<III',raw,offset);offset+=12
             v=np.frombuffer(raw,'<i4',4*nv,offset).reshape(-1,4);offset+=nv*16
             indices=np.frombuffer(raw,'<u4',ni,offset).reshape(-1,3);offset+=ni*4
-            if mat==255 or mat>=20 and mat!=24 and mat!=30:
+            if mat==255 or mat in terrain_collision:
                 # 0 building shell, 1 walk/park, 2 water, 3 paved bridge/walk.
-                kind=0 if mat==255 else 2 if mat==23 else 3 if mat>=25 else 1
+                kind=0 if mat==255 else terrain_collision[mat]
                 collision.append(v[indices,:3].copy())
                 coll_flags.append(np.full(len(indices),kind,dtype='u1'))
             if mat==255: continue
             pts=v[indices,:3].astype('float32')*.01
             twice_area=np.linalg.norm(np.cross(pts[:,1]-pts[:,0],pts[:,2]-pts[:,0]),axis=1)
             # Glass, divided-light sashes, sills, little cornices and ornaments stream near eye level.
-            near=(mat<20)&(twice_area<5.0)
+            near=(mat not in ground_ids)&(twice_area<5.0)
             # Preserve tall, delicate tower shapes in the skyline.
             near&=~((pts[:,:,2].min(axis=1)>22)&(twice_area>.75))
             bounds.append(v[:,:3].min(axis=0)); bounds.append(v[:,:3].max(axis=0))

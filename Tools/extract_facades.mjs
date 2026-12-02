@@ -1,6 +1,6 @@
 // Evaluate the first-party walkthrough's mesh builders with a local file-only loader.
 // There is no browser, graphics driver, package installation, or network access.
-import { readFileSync, writeFileSync, openSync, closeSync, writeSync } from 'node:fs';
+import { readFileSync, writeFileSync, openSync, closeSync, writeSync, existsSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
@@ -10,10 +10,46 @@ const moduleAt = (name) => import(pathToFileURL(resolve(root, name)).href);
 const T = await moduleAt('vendor/three.module.min.js');
 const source = JSON.parse(readFileSync(resolve(root, 'assets/world.json')));
 const {windowLayout} = await moduleAt('src/window-layouts.js');
+// Where a House builder opens a previously solid survey wall, restore collision
+// on its authored posts, inset walls, glazing and decks. Build the segment list
+// with the simulator's own wall-selection predicate and original survey vertices.
+const replacementEdges = {leverett: [], quincy: []};
+if (existsSync(resolve(root, 'src/river-east-audit.js'))) {
+  const {replacesEastRiverWall} = await moduleAt('src/river-east-audit.js');
+  const raw = readFileSync(resolve(root,'assets/structures.bin'));
+  const xyz = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
+  const seen = new Set();
+  for (const rec of source.meshes.filter(m=>['498-2','498-6','438-1'].includes(m.id))) {
+    const edges = replacementEdges[rec.id === '438-1' ? 'quincy' : 'leverett'];
+    for (let i=rec.start; i<rec.start+rec.count; i+=3) {
+      const triangle = [0,1,2].map(j => xyz.subarray((i+j)*3,(i+j+1)*3));
+      if (!replacesEastRiverWall(rec.id,triangle)) continue;
+      const pairs = [[0,1],[0,2],[1,2]].map(([j,k])=>{
+        const a=triangle[j], b=triangle[k], dx=b[0]-a[0], dz=b[2]-a[2];
+        return {x:a[0],z:a[2],dx,dz,width:Math.hypot(dx,dz)};
+      });
+      const edge=pairs.sort((a,b)=>b.width-a.width)[0];
+      if (edge.width < .1) continue;
+      const key = [rec.id, edge.x+edge.dx/2, edge.z+edge.dz/2, edge.width].join('/');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      edges.push({...edge,tx:edge.dx/edge.width,tz:edge.dz/edge.width,top:Math.max(...triangle.map(p=>p[1]))});
+    }
+  }
+}
+function nearReplacement(edges, points) {
+  const x=(points[0].x+points[1].x+points[2].x)/3, z=(points[0].z+points[1].z+points[2].z)/3;
+  const y=(points[0].y+points[1].y+points[2].y)/3;
+  return edges.some(e=>{
+    const dx=x-e.x,dz=z-e.z,along=dx*e.tx+dz*e.tz;
+    return y<=e.top+.25 && along>=-.2 && along<=e.width+.2 && Math.abs(dx*e.tz-dz*e.tx)<2;
+  });
+}
 const apertureFile = openSync(outArg + '.panes', 'w');
 let paneCount = 0;
 const materials = [''];
-const names = new Map([['', 0]]);
+const houseKeys = [''];
+const names = new Map([['|', 0]]);
 const totals = {};
 const file = openSync(outArg, 'w');
 const batch = Buffer.alloc(44 * 8192);
@@ -36,9 +72,53 @@ T.TextureLoader.prototype.load = function(url) {
   texture.userData.source = localFile(url).slice(root.length + 1);
   return texture;
 };
-function materialId(name) {
-  if (!names.has(name)) { names.set(name, materials.length); materials.push(name); }
-  return names.get(name);
+function materialId(file, houseKey) {
+  const key = houseKey + '|' + file;
+  if (!names.has(key)) {
+    names.set(key, materials.length);
+    materials.push(file);
+    houseKeys.push(houseKey);
+  }
+  return names.get(key);
+}
+function writeFace(points, texture, rgb, flags, u, v) {
+  if (cursor === batch.length) flush();
+  let offset = cursor;
+  for (const pt of points) {
+    for (const value of [pt.x, pt.z, pt.y]) { batch.writeFloatLE(value, offset); offset += 4; }
+  }
+  batch.writeUInt16LE(texture, cursor + 36);
+  rgb.forEach((value, i) => batch[cursor + 38 + i] = value);
+  batch[cursor + 41] = flags;
+  batch[cursor + 42] = Math.floor((u - Math.floor(u)) * 256);
+  batch[cursor + 43] = Math.floor((1 - v - Math.floor(1-v)) * 256);
+  cursor += 44;
+}
+// A single solid colour per original clock sector would erase the hands.
+// Sample the existing photographed UVs in concentric bands on its actual plane.
+function writeClockSector(points, uv, indices, texture, rgb) {
+  const [centre, left, right] = points;
+  const coords = indices.map(i => new T.Vector2(uv.getX(i), uv.getY(i)));
+  function sample(t, radius) {
+    const rim = left.clone().lerp(right,t);
+    const rimUV = coords[1].clone().lerp(coords[2],t);
+    return {p:centre.clone().lerp(rim,radius), uv:coords[0].clone().lerp(rimUV,radius)};
+  }
+  let emitted=0;
+  function triangle(a,b,c) {
+    writeFace([a.p,b.p,c.p],texture,rgb,2,(a.uv.x+b.uv.x+c.uv.x)/3,(a.uv.y+b.uv.y+c.uv.y)/3);
+    emitted++;
+  }
+  for (let half=0;half<2;half++) {
+    let a=sample(half/2,0), b=a;
+    for (let band=1;band<=16;band++) {
+      const c=sample(half/2,band/16), d=sample((half+1)/2,band/16);
+      triangle(a,c,d);
+      if (band>1) triangle(a,d,b);
+      a=c; b=d;
+    }
+  }
+  return emitted;
 }
 // Register one full opening on the triangle that contains its centre. The adjacent
 // triangle shares the same UV basis on these planar survey walls.
@@ -89,8 +169,14 @@ function exportScene(scene, layer, solid) {
     const g = mesh.geometry, p = g.attributes.position, uv = g.attributes.uv, vc = g.attributes.color;
     if (!p || Array.isArray(mesh.material)) return;
     const idx = g.index, count = idx ? idx.count : p.count;
-    const texId = materialId(mesh.material.map?.userData.source || '');
     const matFile = mesh.material.map?.userData.source ?? '';
+    // A solid concrete return and a brick pier can have nearly the same value
+    // in shade. Keep the authored House material name through palette reduction.
+    const houseLayer = ['House architecture', 'Eastern river elevations', 'Western river elevations', 'Western house details'].includes(layer);
+    const houseKey = houseLayer ? mesh.name.toLowerCase() : '';
+    const texId = materialId(matFile, houseKey);
+    const replaced = layer === 'House architecture' ? replacementEdges[houseKey.split('/')[0]] : null;
+    const minimumArea2 = houseLayer ? .008 : layer === 'Yard fences and gates' ? .075 : .048;
     const matKey = matFile.replace(/^assets\/textures\//,'').replace(/^assets\//,'../').replace(/\.webp$/,'');
     const layout = layer === 'Campus architecture' && uv ? windowLayout(matKey) : null;
     const end = Math.min(count, g.drawRange.start + g.drawRange.count);
@@ -103,11 +189,14 @@ function exportScene(scene, layer, solid) {
       }
       model.multiplyMatrices(mesh.matrixWorld, inst);
       for (let i = g.drawRange.start; i + 2 < end; i += 3) {
-        let U = 0, V = 0;
+        let U = 0, V = 0, uMin = Infinity, vMin = Infinity, uMax = -Infinity, vMax = -Infinity;
         for (let j = 0; j < 3; j++) {
           const n = idx ? idx.getX(i + j) : i + j;
           vect[j].fromBufferAttribute(p, n).applyMatrix4(model);
-          if (uv) { U += uv.getX(n); V += uv.getY(n); }
+          if (uv) {
+            const u=uv.getX(n), v=uv.getY(n); U+=u; V+=v;
+            if (houseLayer && matFile) { uMin=Math.min(uMin,u); uMax=Math.max(uMax,u); vMin=Math.min(vMin,v); vMax=Math.max(vMax,v); }
+          }
           if (!j) {
             color.copy(mesh.material.color || vertex.setRGB(1,1,1)).multiply(perInstance);
             if (vc) color.multiply(vertex.fromBufferAttribute(vc, n));
@@ -115,20 +204,25 @@ function exportScene(scene, layer, solid) {
         }
         const area2 = ab.subVectors(vect[1], vect[0]).cross(ac.subVectors(vect[2], vect[0])).length();
         // Omit sub-centimetre ornaments and duplicate underside detail at sport viewing distances.
-        if (area2 < (layer === 'Yard fences and gates' ? .075 : .048)) continue;
+        const moorsCrest = mesh.name === 'pforzheimer/solid' && vect[0].y > 29 &&
+          Math.hypot(vect[0].x + 632.9, vect[0].z + 1218.9) < .85;
+        const eliotBezel = layer === 'Campus architecture' && mesh.name === '-2,0/solid' &&
+          vect[0].y > 22.8 && vect[0].y < 26.5 &&
+          Math.hypot(vect[0].x + 331.07, vect[0].z - 70.65) < 5.6;
+        if (area2 < (moorsCrest || eliotBezel ? .001 : minimumArea2)) continue;
         if (layout && area2 > 3) apertures(vect, uv, [0,1,2].map(j => idx ? idx.getX(i+j) : i+j), layout);
-        if (cursor === batch.length) flush();
-        let off = cursor;
-        for (const pt of vect) {
-          for (const value of [pt.x, pt.z, pt.y]) { batch.writeFloatLE(value, off); off += 4; }
-        }
-        batch.writeUInt16LE(texId, cursor + 36);
         color.convertLinearToSRGB();
-        [color.r,color.g,color.b].forEach((v,j) => batch[cursor + 38 + j] = Math.max(0,Math.min(255,Math.round(v*255))));
-        batch[cursor + 41] = solid && area2 >= .72 ? 1 : 0;
-        batch[cursor + 42] = Math.floor((U / 3 - Math.floor(U / 3)) * 256);
-        batch[cursor + 43] = Math.floor((1 - V / 3 - Math.floor(1 - V / 3)) * 256);
-        cursor += 44; written++;
+        const rgb = [color.r,color.g,color.b].map(v => Math.max(0,Math.min(255,Math.round(v*255))));
+        if (matFile === 'assets/textures/eliot-clock-face.webp') {
+          written += writeClockSector(vect, uv, [0,1,2].map(j=>idx ? idx.getX(i+j) : i+j), texId, rgb);
+          continue;
+        }
+        const blocking = (solid && area2 >= .72) || (replaced && nearReplacement(replaced,vect));
+        // Small UV patches on a registered photo are particular lights, returns
+        // or brick piers. Keep their local colours when the world face is large.
+        const localPatch = houseLayer && matFile && uv && uMax-uMin < .65 && vMax-vMin < .8;
+        writeFace(vect, texId, rgb, (blocking ? 1 : 0) | (localPatch ? 2 : 0), U/3, V/3);
+        written++;
       }
     }
   });
@@ -165,4 +259,4 @@ flush();
 closeSync(file);
 closeSync(apertureFile);
 console.error(paneCount + " source-registered windows");
-writeFileSync(outArg + '.json', JSON.stringify({materials, totals}));
+writeFileSync(outArg + '.json', JSON.stringify({materials, houseKeys, totals}));
