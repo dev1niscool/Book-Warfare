@@ -1,1 +1,2 @@
-2cadddcb3505ce06c5700f51d424751b9cc94b4edfda5a714a4c34dbc1bc7f37  Book-Warfare-UE5-Source.zip
+40a8d10d38332700cb61ccfeefa4a43bcd5f2f7d6e879830b151e68ffe40d90b  Book-Warfare-UE5-Source.zip
+6dbdeb3bd07e51a0b3c8d98040c0e922ede4003e3ad8f895342c7e9b612fa762  Book-Warfare-0.4.1-to-0.4.2.zip
