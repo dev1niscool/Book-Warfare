@@ -1,0 +1,21 @@
+name: Withdraw the public browser game
+on:
+  workflow_dispatch:
+
+permissions: {}
+jobs:
+  withdraw:
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment: github-pages
+    steps:
+      - name: Create an empty site with a missing-page response
+        run: |
+          mkdir -p "$RUNNER_TEMP/withdrawn"
+          echo '<!doctype html><html lang="en"><meta charset="utf-8"><title>Not found</title><p>Not found.</p></html>' > "$RUNNER_TEMP/withdrawn/404.html"
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          path: ${{ runner.temp }}/withdrawn
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
