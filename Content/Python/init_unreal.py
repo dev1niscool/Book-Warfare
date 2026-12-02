@@ -1,8 +1,18 @@
-"""Prepare project-generated native assets when a user opens the project directly."""
-from pathlib import Path
-import sys
+"""Prepare assets for interactive opens once editor subsystems and assets are ready."""
 import unreal
-if '-run=' not in unreal.SystemLibrary.get_command_line().lower():
-    sys.path.insert(0,str(Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))/'Scripts'))
-    from build_campus_materials import ensure_assets
-    ensure_assets()
+
+
+def prepare_when_ready(_delta_seconds):
+    if unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) is None:
+        return
+    if unreal.AssetRegistryHelpers.get_asset_registry().is_loading_assets():
+        return
+    unreal.unregister_slate_post_tick_callback(prepare_handle)
+    from prepare_campus_assets import prepare
+
+    prepare()
+
+
+command_line = unreal.SystemLibrary.get_command_line().lower()
+if not any(flag in command_line for flag in ('-run=', '-executepythonscript=', '-unattended')):
+    prepare_handle = unreal.register_slate_post_tick_callback(prepare_when_ready)

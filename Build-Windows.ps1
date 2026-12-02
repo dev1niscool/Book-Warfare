@@ -54,11 +54,31 @@ Write-Host "Building BookWarfareEditor. Output directory: $output"
 if ($LASTEXITCODE -ne 0) { throw "BookWarfareEditor build exited with code $LASTEXITCODE." }
 
 Write-Host 'Preparing native campus materials and foliage for cooking.'
-$materialScript = Join-Path $PSScriptRoot 'Scripts/build_campus_materials.py'
 $materialLog = Join-Path $output 'Reports/Materials.log'
-$prepareArgs = '"{0}" -run=pythonscript -script="{1}" -unattended -nullrhi -nosound -nopause -NoP4 -AbsLog="{2}"' -f $project,$materialScript,$materialLog
-$prepare = Start-Process -FilePath $editor -ArgumentList $prepareArgs -PassThru -Wait
-if ($prepare.ExitCode -ne 0) { throw "Material preparation failed. See $materialLog" }
+$prepareArgs = '"{0}" -ExecutePythonScript=prepare_campus_assets.py -unattended -nullrhi -RenderOffScreen -nosound -nosplash -nopause -NoP4 -AbsLog="{1}"' -f $project,$materialLog
+$prepare = Start-Process -FilePath $editor -ArgumentList $prepareArgs -WorkingDirectory (Join-Path $PSScriptRoot 'Content/Python') -PassThru
+try {
+    if (-not $prepare.WaitForExit(1800000)) {
+        $prepare.Kill()
+        throw "Material preparation timed out. See $materialLog"
+    }
+    $prepareExitCode = $prepare.ExitCode
+} finally {
+    $prepare.Dispose()
+}
+# Full-editor Python errors can leave a zero process exit code. Check this run's own log.
+$materialReady = (Test-Path -LiteralPath $materialLog -PathType Leaf) -and
+    (Select-String -LiteralPath $materialLog -Pattern 'LogPython: (?:Display: )?BookWarfare campus assets ready\.\s*$' -Quiet -ErrorAction SilentlyContinue)
+if ($prepareExitCode -ne 0 -or -not $materialReady) {
+    if (Test-Path -LiteralPath $materialLog -PathType Leaf) {
+        # Skip indented Python frames so the exception remains visible after a long traceback.
+        $diagnostics = 'LogPython(?:ScriptCommandlet)?:\s*Error:[ \t]?\S|Traceback \(most recent call last\)|^\s*[\w.]+(?:Error|Exception):|\bLog\w+:\s*Fatal:|LowLevelFatalError|(?:Critical|Fatal) error[:!]|Unhandled Exception:|Assertion failed:'
+        Select-String -LiteralPath $materialLog -Pattern $diagnostics -ErrorAction SilentlyContinue |
+            Select-Object -First 4 -ExpandProperty Line | ForEach-Object { Write-Host $_ }
+    }
+    if ($prepareExitCode -ne 0) { throw "Material preparation exited with code $prepareExitCode. See $materialLog" }
+    throw "The editor exited without confirming material preparation. See $materialLog"
+}
 
 Write-Host 'Running BookWarfare Unreal automation tests.'
 $editorLog = Join-Path $report 'Editor.log'

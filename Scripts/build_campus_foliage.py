@@ -97,6 +97,9 @@ def import_tree(name,materials,editor):
 
 
 def build_foliage_meshes():
+    editor=ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
+    if editor is None:
+        raise RuntimeError('Foliage LOD import requires the full editor. Run -ExecutePythonScript=prepare_campus_assets.py.')
     # Maintain leaf coverage as the cook builds smaller mips for street-distance views.
     for atlas in ('T_CampusBoughs','T_CampusCrownDistance'):
         texture=ASSETS.load_asset(PACKAGE+'/'+atlas)
@@ -105,7 +108,6 @@ def build_foliage_meshes():
         ASSETS.save_loaded_asset(texture,False)
     mats=(bark_material(),leaf_material('MI_CampusBoughs','T_CampusBoughs'),
           leaf_material('MI_CampusCrownDistance','T_CampusCrownDistance'))
-    editor=ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
     # 5.5 defaults to Interchange. The legacy FBX API explicitly imports the two
     # authored LOD files and honors their custom normals and vertex colors.
     name='Interchange.FeatureFlags.Import.FBX'

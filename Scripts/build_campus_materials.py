@@ -1,4 +1,4 @@
-"""Run in Unreal Editor 5.5 or via -run=pythonscript to build cookable campus assets."""
+"""Build cookable campus assets in an initialized Unreal Editor session."""
 import hashlib
 from pathlib import Path
 import sys

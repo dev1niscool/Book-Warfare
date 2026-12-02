@@ -23,6 +23,7 @@ jobs:
         run: |
           bash -n Build-Linux.sh
           ./Build-Linux.sh --help
+          python3 Tests/check_material_preparation.py
       - name: Compile and run the portable rules tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Wpedantic Tests/ContestRules.cpp -o "$RUNNER_TEMP/contest-rules"

@@ -85,7 +85,14 @@ printf 'Building BookWarfareEditor. Output directory: %s\n' "$output"
 bash "$build" BookWarfareEditor Linux Development "-Project=$project" -WaitMutex -NoHotReloadFromIDE
 
 printf 'Preparing native campus materials and foliage for cooking.\n'
-timeout --kill-after=15s 30m "$editor" "$project" -run=pythonscript "-script=$project_dir/Scripts/build_campus_materials.py" -unattended -nullrhi -nosound -nopause -NoP4 "-AbsLog=$reports/Materials.log"
+material_log="$reports/Materials.log"
+(
+    cd -- "$project_dir/Content/Python"
+    timeout --kill-after=15s 30m "$editor" "$project" -ExecutePythonScript=prepare_campus_assets.py \
+        -unattended -nullrhi -RenderOffScreen -nosound -nosplash -nopause -NoP4 "-AbsLog=$material_log"
+) || fail "Material preparation failed. See $material_log"
+grep -Eq 'LogPython: (Display: )?BookWarfare campus assets ready\.[[:space:]]*$' "$material_log" ||
+    fail "The editor exited without confirming material preparation. See $material_log"
 
 printf 'Running BookWarfare automation tests under NullRHI. Editor log: %s\n' "$automation/Editor.log"
 timeout --kill-after=15s 30m "$editor" "$project" -unattended -nullrhi -nosound -nosplash -nopause -NoP4 \

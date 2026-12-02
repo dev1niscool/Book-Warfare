@@ -2,7 +2,7 @@
 
 Install Unreal Engine **5.5** from the Epic Games Launcher. In Visual Studio Installer, install Visual Studio 2022 with **Game development with C++**, the MSVC v143 x64/x86 tools and Windows SDK 10.0.22621.0. If UnrealBuildTool asks for the compiler used for UE 5.5, the Individual components tab offers MSVC v143 14.38 (VS 17.8). Epic used that compiler and SDK on its 5.5 build farm. [Install Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/install-unreal-engine?application_version=5.5) · [UE 5.5 release notes](https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-5-5-release-notes?application_version=5.5)
 
-Download the source ZIP from the latest release, or clone the project into a local folder. Both include the campus, native art inputs and build scripts. [Source ZIP for v0.4.2](https://github.com/dev1niscool/Book-Warfare/archive/refs/tags/v0.4.2-source.zip) · [Latest release and checksums](https://github.com/dev1niscool/Book-Warfare/releases/latest)
+Download the source ZIP from the latest release, or clone the project into a local folder. Both include the campus, native art inputs and build scripts. [Source ZIP for v0.4.3](https://github.com/dev1niscool/Book-Warfare/archive/refs/tags/v0.4.3-source.zip) · [Latest release and checksums](https://github.com/dev1niscool/Book-Warfare/releases/latest)
 
 ```powershell
 git clone https://github.com/dev1niscool/Book-Warfare.git
@@ -30,7 +30,7 @@ For UE 5.8.4, point the launcher at the engine folder you installed. The game an
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Build-Windows.ps1 -EngineRoot 'D:\Epic Games\UE_5.8' -Play
 ```
 
-The script compiles the editor target, imports the campus materials and foliage with Unreal Editor, runs the project's Unreal automation tests, then cooks and packages a Win64 Development build. It also exercises a team match, a private 1v1 room and a solo practice duel using the packaged game. It prints the launcher and test report paths when it finishes. [Unreal build and packaging operations](https://dev.epicgames.com/documentation/en-us/unreal-engine/build-operations-cooking-packaging-deploying-and-running-projects-in-unreal-engine?application_version=5.5)
+The script compiles the editor target, then starts the full editor in unattended mode to import the materials and all three levels of detail for each tree. Only after the editor confirms asset preparation in the current run’s `Reports/Materials.log` does the script continue. It runs the project's Unreal automation tests, then cooks and packages a Win64 Development build. It also exercises a team match, a private 1v1 room and a solo practice duel using the packaged game. It prints the launcher and test report paths when it finishes. [Unreal build and packaging operations](https://dev.epicgames.com/documentation/en-us/unreal-engine/build-operations-cooking-packaging-deploying-and-running-projects-in-unreal-engine?application_version=5.5)
 
 ## Play or share
 
