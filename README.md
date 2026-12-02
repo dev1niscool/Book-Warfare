@@ -1,10 +1,10 @@
 # Book Warfare
 
-Play as a flying library book with an enchanted quill on a surveyed Harvard campus. Challenge a friend to a **1v1 duel**, practice against a bot, or play team deathmatch as the **River Rapscallions** and **Quad Crusaders**. Book Warfare is an Unreal Engine 5.5 C++ project for Windows and Linux.
+Play as a flying library book with an enchanted quill on a surveyed Harvard campus. Challenge a friend to a **1v1 duel**, practice against a bot, or play team deathmatch as the **River Rapscallions** and **Quad Crusaders**. Play the Three.js edition in a browser, or build the native Unreal Engine 5.5 game for Windows and Linux.
 
-![First-person view of an enchanted quill and rival flying books outside Widener Library](Docs/Images/river-quad-duel.webp)
+[![Browser gameplay showing the first-person quill and Widener Library across Tercentenary Theatre](Docs/Images/browser-match.webp)](https://dev1niscool.github.io/Book-Warfare/)
 
-*Blender preview of a duel outside Widener, made with the shipped campus geometry and the quill and book designs. Lighting is an offline approximation.*
+*Live browser gameplay during a 3v3 match in Tercentenary Theatre, facing Widener Library.*
 
 ## Play in a browser
 
@@ -24,7 +24,7 @@ npm ci
 npm run dev
 ```
 
-Run `npm test` for the rules and room checks and `npm run build` to generate `web/dist`. The Pages workflow publishes that directory from this repository. [Browser source](web/) · [Campus data credits](Content/Campus/SOURCES.md) · [GitHub Pages workflow](.github/workflows/browser-pages.yml)
+Run `npm test` for the campus, match and room checks and `npm run build` to generate `web/dist`. The Pages workflow plays the packaged game in Chromium with keyboard, touch emulation and two separate browser clients before deployment. A separate test opens a public invite after publication. [Browser source](web/) · [Campus data credits](Content/Campus/SOURCES.md) · [GitHub Pages workflow](.github/workflows/browser-pages.yml)
 
 ## Build the native game
 
@@ -88,4 +88,4 @@ The exporter measured each field against buildings, gate piers, trees, roads and
 
 The design study examines Trapstar Games’ two Hood Warfare titles, their official trailers and the separate browser project linked as a reference. The companion study follows five public game projects, including three whose authors describe using AI. Both studies connect a game mechanic to evidence and a playtest. The book models, quills, ink effects and synthesized sounds are original to this game. [Hood Warfare design study](Docs/DesignStudy.md) · [Open-source comparisons](Docs/OpenSourceStudy.md)
 
-Repository checks validate the campus data, compile the portable C++ tests for scoring, address parsing and duel readiness, and scan the checkout with ClamAV. The Windows and Linux build launchers run the project's Unreal automation suite. The packaged multiplayer smoke test exercises team scoring, two human duelists, countdown cancellation, a full room, a replacement guest and bot practice. On Linux, run it with `./Build-Linux.sh --smoke`. This source release still needs a native Unreal build and an interactive two-player playtest. [Verification workflow](.github/workflows/verify.yml) · [Multiplayer test](Scripts/Test-PackagedGame.ps1) · [WorldGuessr lobby references](Docs/DesignStudy.md#inviting-a-friend-in-worldguessr)
+Repository checks validate the campus data, compile the portable C++ tests for scoring, address parsing and duel readiness, and scan the checkout with ClamAV. The Windows and Linux build launchers run the project's Unreal automation suite. The packaged multiplayer smoke test exercises team scoring, two human duelists, countdown cancellation, a full room, a replacement guest and bot practice. On Linux, run it with `./Build-Linux.sh --smoke`. The native release still needs a compiled Unreal build and a two-player Unreal playtest. [Verification workflow](.github/workflows/verify.yml) · [Multiplayer test](Scripts/Test-PackagedGame.ps1) · [WorldGuessr lobby references](Docs/DesignStudy.md#inviting-a-friend-in-worldguessr)
