@@ -28,7 +28,7 @@ public:
     ABWInkBolt();
     void Launch(const FVector& Origin,const FVector& Direction,int32 House);
     virtual void Tick(float DeltaSeconds) override;
-    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 private:
     UFUNCTION() void OnRep_Flight();

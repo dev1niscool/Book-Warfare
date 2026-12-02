@@ -122,8 +122,8 @@ void ABWInkBolt::Tick(float DeltaSeconds)
     if (GetNetMode() != NM_DedicatedServer) Swirl->SetRelativeRotation(FRotator(0,0,Age*400.f));
 }
 
-void ABWInkBolt::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const
+void ABWInkBolt::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
-    Super::GetLifetimeReplicatedProps(Out);
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME_CONDITION(ABWInkBolt,Flight,COND_InitialOnly);
 }

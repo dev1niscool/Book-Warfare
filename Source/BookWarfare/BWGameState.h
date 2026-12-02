@@ -29,7 +29,7 @@ public:
     UPROPERTY(Replicated) TArray<FString> RecentEliminations;
     UPROPERTY(Replicated) int32 EventId = 0;
 
-    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 private:
     UFUNCTION() void OnRep_TeamScores();

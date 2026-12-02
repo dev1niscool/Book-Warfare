@@ -4,7 +4,9 @@
 #include "Misc/AutomationTest.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBWMenuAddressTest, "BookWarfare.Menu.DirectAddresses",
-    EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
+    EAutomationTestFlags::ServerContext | EAutomationTestFlags::CommandletContext |
+    EAutomationTestFlags::ProgramContext | EAutomationTestFlags::EngineFilter)
 
 bool FBWMenuAddressTest::RunTest(const FString& Parameters)
 {

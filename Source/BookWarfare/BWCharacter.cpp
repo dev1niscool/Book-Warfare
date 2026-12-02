@@ -527,8 +527,8 @@ void ABWCharacter::Tick(float DeltaSeconds)
     }
 }
 
-void ABWCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const
+void ABWCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
-    Super::GetLifetimeReplicatedProps(Out);
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(ABWCharacter,DuelFlags);
 }

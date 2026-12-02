@@ -11,9 +11,9 @@ void ABWGameState::OnRep_TeamScores()
     }
 }
 
-void ABWGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const
+void ABWGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
-    Super::GetLifetimeReplicatedProps(Out);
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(ABWGameState, RiverKills);
     DOREPLIFETIME(ABWGameState, QuadKills);
     DOREPLIFETIME(ABWGameState, bLobby);

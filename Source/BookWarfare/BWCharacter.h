@@ -37,7 +37,7 @@ public:
     void PlayInkCue(FVector Where, EBWInkCue Cue);
     virtual FVector GetPawnViewLocation() const override;
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
-    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     virtual void Tick(float DeltaSeconds) override;
 
 protected:

@@ -18,5 +18,5 @@ public:
     UPROPERTY(Replicated) int32 Pages = BWContest::MaxPages;
     UPROPERTY(Replicated) float RespawnAt = 0.f;
     double ShieldUntil = 0;
-    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 };

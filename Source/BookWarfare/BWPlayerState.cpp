@@ -1,9 +1,9 @@
 #include "BWPlayerState.h"
 #include "Net/UnrealNetwork.h"
 
-void ABWPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const
+void ABWPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
-    Super::GetLifetimeReplicatedProps(Out);
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(ABWPlayerState, bLobbyReady);
     DOREPLIFETIME(ABWPlayerState, House);
     DOREPLIFETIME(ABWPlayerState, Streak);
