@@ -177,7 +177,7 @@ namespace
             const double Trunk = Reader.Value<uint16>();
             const uint8 Kind = Reader.Value<uint8>();
             const uint8 Seed = Reader.Value<uint8>();
-            if (Kind > 4 || Height < 150 || Radius < 25 || !Trunk) return false;
+            if (Kind > 4 || Height < 150 || Height >= 7000 || Radius < 25 || Radius >= 3500 || !Trunk) return false;
             if (!bRender) continue;
 
             const FVector Root(X,Y,0);
