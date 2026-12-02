@@ -48,7 +48,7 @@ namespace
             return Result;
         }
 
-        bool Complete() const { return bOK && Remaining == 0; }
+        bool HasExactly(int64 Count) const { return bOK && Remaining == Count; }
 
     private:
         const uint8* Data;
@@ -160,7 +160,9 @@ namespace
     bool ReadTrees(FSurveyReader& Reader, uint32 TreeCount, bool bRender, ABWCampus* Campus,
                    UStaticMesh* Stem, UStaticMesh* Crown, UStaticMesh* Pine, UMaterialInterface* Base)
     {
-        if (!bRender) return Reader.Take(int64(TreeCount)*16) != nullptr;
+        // The tree inventory is the last section. Reject trailing or missing bytes
+        // before any tree instances are registered.
+        if (!Reader.HasExactly(int64(TreeCount)*16)) return false;
 
         // Inventory trunks, broadleaf crown clusters and conifers each use one spatial
         // instance hierarchy. Side lobes share meshes and transforms are uploaded in bulk.
@@ -176,6 +178,7 @@ namespace
             const uint8 Kind = Reader.Value<uint8>();
             const uint8 Seed = Reader.Value<uint8>();
             if (Kind > 4 || Height < 150 || Radius < 25 || !Trunk) return false;
+            if (!bRender) continue;
 
             const FVector Root(X,Y,0);
             const double Angle = Seed * (2.0 * PI / 256.0);
@@ -201,6 +204,7 @@ namespace
                 }
             }
         }
+        if (!bRender) return true;
         const FColor Colors[Kinds] = {
             FColor(101,77,58), FColor(90,127,86), FColor(115,141,90),
             FColor(103,136,95), FColor(126,146,91), FColor(70,106,88)
@@ -289,8 +293,13 @@ void ABWCampus::BeginPlay()
 {
     Super::BeginPlay();
     const bool bRender = GetNetMode() != NM_DedicatedServer;
-    const auto Failure = [bRender](const TCHAR* Reason)
+    TArray<UActorComponent*> Created;
+    const auto Failure = [this,bRender,&Created](const TCHAR* Reason)
     {
+        SurveyState = ESurveyState::Failed;
+        for (UActorComponent* Component : Created) Component->DestroyComponent();
+        SetActorEnableCollision(false);
+        SetActorHiddenInGame(true);
         UE_LOG(LogBWCampus, Error, TEXT("%s"), Reason);
         if (bRender && GEngine)
         {
@@ -299,9 +308,9 @@ void ABWCampus::BeginPlay()
         }
     };
     TArray<uint8> Raw;
-    if ((bRender && !SurveyMaterial) || !ReadSurvey(Raw))
+    if (!SurveyGround->GetStaticMesh() || (bRender && (!SurveyMaterial || !TreeCrown || !TreeStem || !Evergreen)) || !ReadSurvey(Raw))
     {
-        Failure(TEXT("Could not open staged Content/Campus/Survey.bwm or the campus material."));
+        Failure(TEXT("Could not open staged Content/Campus/Survey.bwm or its required engine assets."));
         return;
     }
     FSurveyReader Reader(Raw);
@@ -326,16 +335,13 @@ void ABWCampus::BeginPlay()
         Materials.Add(bRender ? Paint(this,SurveyMaterial,FColor(RGBA[0],RGBA[1],RGBA[2])) : nullptr);
     }
     if (bRender) SurveyGround->SetMaterial(0,Paint(this,SurveyMaterial,FColor(144,145,111)));
-    TArray<UActorComponent*> Created;
     bool bGood = true;
     for (uint32 I = 0; I < TileCount && bGood; ++I) bGood = ReadTile(Reader,this,Materials,!bRender,Created);
-    if (!bGood || !ReadTrees(Reader,TreeCount,bRender,this,TreeStem,TreeCrown,Evergreen,SurveyMaterial) || !Reader.Complete())
+    if (!bGood || !ReadTrees(Reader,TreeCount,bRender,this,TreeStem,TreeCrown,Evergreen,SurveyMaterial))
     {
-        for (UActorComponent* Item : Created) Item->DestroyComponent();
         Failure(TEXT("Invalid packed campus mesh."));
         return;
     }
-    bSurveyReady = true;
     if (bRender)
     {
         BWCampusFixtures::AddStreetLights(*this, TreeStem, TreeCrown,
@@ -343,6 +349,7 @@ void ABWCampus::BeginPlay()
             Paint(this,SurveyMaterial,FColor(230,221,192)));
         Daylight->RecaptureSky();
     }
+    SurveyState = ESurveyState::Ready;
     UE_LOG(LogBWCampus, Display, TEXT("Campus survey ready: %u tiles, %u source building footprints, %u trees, %d fields."),
            TileCount, FootprintCount, TreeCount, GetVenues().Num());
 }

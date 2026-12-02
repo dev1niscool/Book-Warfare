@@ -76,6 +76,19 @@ void ABWHUD::UpdateFeedback(const ABWGameState& Match, const ABWPlayerState* Vie
         LastKills = LastPages = INDEX_NONE;
         ScoreFlashUntil = PageFlashUntil = -1.f;
         EarnedHonor.Reset();
+        DuelNames[0].Reset();
+        DuelNames[1].Reset();
+    }
+    if (Match.bDuel)
+    {
+        // Keep the last known names for the result if a duelist disconnects.
+        for (const APlayerState* State : Match.PlayerArray)
+        {
+            const auto* Player = Cast<ABWPlayerState>(State);
+            if (!Player || (Player->House != 0 && Player->House != 1) || Player->IsOnlyASpectator()) continue;
+            const FString Name = Player->GetPlayerName();
+            if (!Name.IsEmpty()) DuelNames[Player->House] = Name;
+        }
     }
     if (Viewer)
     {
@@ -100,13 +113,20 @@ void ABWHUD::DrawHUD()
     using namespace BWHudStyle;
     Super::DrawHUD();
     ABWPlayerController* PC = Cast<ABWPlayerController>(GetOwningPlayerController());
-    if (!Canvas || !GEngine || !PC || PC->IsFieldMenuOpen() || Canvas->ClipX <= 0 || Canvas->ClipY <= 0) return;
+    if (!Canvas || !GEngine || !PC || Canvas->ClipX <= 0 || Canvas->ClipY <= 0) return;
+    const ABWGameState* Match = GetWorld()->GetGameState<ABWGameState>();
+    if (Match && Match->bLobby)
+    {
+        LastRound = LastEvent = INDEX_NONE;
+        return;
+    }
+    if (PC->IsFieldMenuOpen()) return;
+
     Scale = FMath::Min(Canvas->ClipX / 1280.f, Canvas->ClipY / 720.f);
     Width = Canvas->ClipX / Scale;
     Height = Canvas->ClipY / Scale;
     const float CX = Width * .5f;
     const float CY = Height * .5f;
-    const ABWGameState* Match = GetWorld()->GetGameState<ABWGameState>();
     if (!Match || Match->RoundNumber <= 0)
     {
         const bool bFailed = Match && !Match->LastBulletin.IsEmpty();
@@ -128,16 +148,24 @@ void ABWHUD::DrawHUD()
     Panel(CX - 206, 16, 412, 71, Ink);
     Panel(CX - 206, 16, 4, 71, River);
     Panel(CX + 202, 16, 4, 71, Quad);
-    Label(BWMatchText::Team(0).ToUpper(), CX - 137, 24, 13, River, true, 120);
+    Label(Match->bDuel ? DuelistName(0) : BWMatchText::Team(0).ToUpper(), CX - 137, 24, 13, River, true, 126);
     Label(FString::FromInt(Match->RiverKills), CX - 137, 40, 33, Paper, true);
-    Label(FString::Printf(TEXT("ROUND %02d"), Match->RoundNumber), CX, 24, 13, Muted, true);
-    Label(FString::Printf(TEXT("%d:%02d"), Seconds / 60, Seconds % 60), CX, 40, 29, Seconds < 16 ? Gold : Paper, true);
-    Label(BWMatchText::Team(1).ToUpper(), CX + 137, 24, 13, Quad, true, 120);
+    const FString Mode = Match->bDuel ? FString(TEXT("1V1 / DUEL")) : FString::Printf(TEXT("ROUND %02d"), Match->RoundNumber);
+    Label(Mode, CX, 24, 13, Muted, true);
+    const bool bDuelFinished = Match->bDuel && Match->bIntermission;
+    const FString Clock = bDuelFinished ? FString(TEXT("FINAL")) : FString::Printf(TEXT("%d:%02d"), Seconds / 60, Seconds % 60);
+    Label(Clock, CX, 40, 29, !bDuelFinished && Seconds < 16 ? Gold : Paper, true);
+    Label(Match->bDuel ? DuelistName(1) : BWMatchText::Team(1).ToUpper(), CX + 137, 24, 13, Quad, true, 126);
     Label(FString::FromInt(Match->QuadKills), CX + 137, 40, 33, Paper, true);
     Panel(CX - 206, 87, 412, 25, PanelFill);
-    Label(FString::Printf(TEXT("%s    •    First to %d kills"), *Venue, BWContest::Target), CX, 90, 16, Paper, true, 394);
+    Label(FString::Printf(TEXT("%s    •    First to %d kills"), *Venue, Match->KillTarget), CX, 90, 16, Paper, true, 394);
 
     if (Local) DrawLibraryCard(*Local, Now);
+    if (bDuelFinished)
+    {
+        DrawDuelResult(*Match, Seconds);
+        return;
+    }
     if (PC->IsScoreboardOpen())
     {
         DrawScoreSheet(*Match, Local);
@@ -178,6 +206,36 @@ void ABWHUD::DrawHUD()
     Panel(ControlsX, Height - 81, 309, 57, Ink);
     Label(TEXT("WASD move    Shift sprint    Space jump"), ControlsX + 14, Height - 75, 15, Paper);
     Label(TEXT("Hold click to cast    Tab scores    M menu"), ControlsX + 14, Height - 51, 15, Muted);
+}
+
+FString ABWHUD::DuelistName(int32 House) const
+{
+    if (!DuelNames[House].IsEmpty()) return DuelNames[House];
+    return House == 0 ? TEXT("River duelist") : TEXT("Quad duelist");
+}
+
+void ABWHUD::DrawDuelResult(const ABWGameState& Match, int32 ReturnSeconds)
+{
+    using namespace BWHudStyle;
+    const float CX = Width * .5f;
+    const float CY = Height * .5f;
+    const bool bWinner = Match.WinningHouse == 0 || Match.WinningHouse == 1;
+    const FString Outcome = bWinner ? DuelistName(Match.WinningHouse) + TEXT(" wins the duel") : FString(TEXT("Draw"));
+    Panel(CX - 285, CY - 96, 570, 192, Ink);
+    Panel(CX - 285, CY - 96, 570, 4, bWinner ? HouseInk(Match.WinningHouse) : Gold);
+    Label(Match.bPracticeDuel ? TEXT("PRACTICE DUEL RESULT") : TEXT("1V1 DUEL RESULT"), CX, CY - 77, 14, Muted, true);
+    Label(Outcome, CX, CY - 54, 32, Paper, true, 529);
+
+    Panel(CX - 261, CY - 8, 522, 43, PanelFill);
+    Label(DuelistName(0), CX - 155, CY + 4, 18, River, true, 181);
+    Label(FString::FromInt(Match.RiverKills), CX - 34, CY - 1, 29, Paper, true);
+    Label(TEXT("–"), CX, CY + 5, 19, Muted, true);
+    Label(FString::FromInt(Match.QuadKills), CX + 34, CY - 1, 29, Paper, true);
+    Label(DuelistName(1), CX + 155, CY + 4, 18, Quad, true, 181);
+
+    const FString Return = ReturnSeconds > 0 ? FString::Printf(TEXT("Returning to the lobby in %d:%02d"),
+        ReturnSeconds / 60, ReturnSeconds % 60) : FString(TEXT("Returning to the lobby…"));
+    Label(Return, CX, CY + 56, 17, Mint, true);
 }
 
 void ABWHUD::DrawLibraryCard(const ABWPlayerState& Local, float Now)
@@ -281,7 +339,11 @@ void ABWHUD::DrawScoreSheet(const ABWGameState& Match, const ABWPlayerState* Vie
     using namespace BWHudStyle;
     TArray<const ABWPlayerState*> Entries;
     for (const APlayerState* State : Match.PlayerArray)
-        if (const auto* Record = Cast<ABWPlayerState>(State)) Entries.Add(Record);
+    {
+        const auto* Record = Cast<ABWPlayerState>(State);
+        if (!Record || (Match.bDuel && (Record->IsOnlyASpectator() || (Record->House != 0 && Record->House != 1)))) continue;
+        Entries.Add(Record);
+    }
     Entries.Sort([](const ABWPlayerState& A, const ABWPlayerState& B)
     {
         if (A.Kills != B.Kills) return A.Kills > B.Kills;
@@ -295,8 +357,11 @@ void ABWHUD::DrawScoreSheet(const ABWGameState& Match, const ABWPlayerState* Vie
     const float Y = FMath::Max(125.f, (Height - BoxHeight) * .5f);
     Panel(X, Y, BoxWidth, BoxHeight, Ink);
     Panel(X, Y, BoxWidth, 4, Mint);
-    Label(TEXT("Registrar's score sheet"), X + 22, Y + 16, 28, Paper);
-    Label(FString::Printf(TEXT("Round %02d    •    %d books in circulation"), Match.RoundNumber, Entries.Num()), X + 24, Y + 51, 15, Muted);
+    Label(Match.bDuel ? TEXT("Duel score sheet") : TEXT("Registrar's score sheet"), X + 22, Y + 16, 28, Paper);
+    const FString Summary = Match.bDuel ? FString::Printf(TEXT("%s    •    First to %d kills"),
+        Match.bPracticeDuel ? TEXT("1v1 practice") : TEXT("1v1 duel"), Match.KillTarget) :
+        FString::Printf(TEXT("Round %02d    •    %d books in circulation"), Match.RoundNumber, Entries.Num());
+    Label(Summary, X + 24, Y + 51, 15, Muted);
     Panel(X, Y + 79, BoxWidth, 26, PanelFill);
     Label(TEXT("EDITION"), X + 24, Y + 83, 13, Muted);
     Label(TEXT("TEAM"), X + 278, Y + 83, 13, Muted);

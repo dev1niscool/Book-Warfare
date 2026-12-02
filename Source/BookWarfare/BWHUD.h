@@ -20,6 +20,8 @@ private:
     void Label(const FString& Text, float X, float Y, float Size, FLinearColor Color, bool bCentered = false, float MaxWidth = 0.f);
     void Panel(float X, float Y, float W, float H, FLinearColor Color);
     void Rule(float X1, float Y1, float X2, float Y2, FLinearColor Color, float Thickness = 1.f);
+    void DrawDuelResult(const ABWGameState& Match, int32 ReturnSeconds);
+    FString DuelistName(int32 House) const;
     void DrawScoreSheet(const ABWGameState& Match, const ABWPlayerState* Viewer);
     void DrawLibraryCard(const ABWPlayerState& Local, float Now);
     void DrawReticle(APlayerController& PC, const ABWCharacter& Book, const ABWPlayerState& Viewer, float Now);
@@ -34,6 +36,7 @@ private:
     int32 LastKills = INDEX_NONE;
     int32 LastPages = INDEX_NONE;
     FString EarnedHonor;
+    FString DuelNames[2];
     float AnnouncementUntil = -1.f;
     float ScoreFlashUntil = -1.f;
     float PageFlashUntil = -1.f;

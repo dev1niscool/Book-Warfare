@@ -10,6 +10,7 @@ class BOOKWARFARE_API ABWPlayerState : public APlayerState
 {
     GENERATED_BODY()
 public:
+    UPROPERTY(Replicated) bool bLobbyReady = false;
     UPROPERTY(Replicated) int32 House = INDEX_NONE;
     UPROPERTY(Replicated) int32 Streak = 0;
     UPROPERTY(Replicated) int32 Kills = 0;

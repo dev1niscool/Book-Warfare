@@ -5,6 +5,7 @@
 #include "BWCampus.h"
 #include "BWCharacter.h"
 #include "BWContestRules.h"
+#include "BWDuelRules.h"
 #include "BWGameState.h"
 #include "BWPlayerState.h"
 #include "BWHUD.h"
@@ -13,6 +14,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerStart.h"
+#include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 
 ABWGameMode::ABWGameMode()
@@ -27,6 +29,11 @@ ABWGameMode::ABWGameMode()
 void ABWGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
     Super::InitGame(MapName, Options, ErrorMessage);
+    const FString Requested = UGameplayStatics::ParseOption(Options, TEXT("Playlist"));
+    if (Requested.Equals(TEXT("Duel"), ESearchCase::IgnoreCase)) Playlist = EPlaylist::Duel;
+    else if (Requested.Equals(TEXT("DuelPractice"), ESearchCase::IgnoreCase)) Playlist = EPlaylist::DuelPractice;
+    else if (Requested.Equals(TEXT("Team"), ESearchCase::IgnoreCase) || IsRunningDedicatedServer() ||
+             UGameplayStatics::HasOption(Options, TEXT("listen"))) Playlist = EPlaylist::Team;
     // Engine Entry is an empty cookable map. Supply an initial login spot before
     // PostLogin and before the field actors are available for RestartPlayer.
     if (!ABWCampus::GetVenues().IsEmpty())
@@ -38,24 +45,56 @@ void ABWGameMode::InitGame(const FString& MapName, const FString& Options, FStri
     }
 }
 
+bool ABWGameMode::IsDuelPlaylist() const
+{
+    return Playlist == EPlaylist::Duel || Playlist == EPlaylist::DuelPractice;
+}
+
+void ABWGameMode::InitGameState()
+{
+    Super::InitGameState();
+    ABWGameState* State = GetGameState<ABWGameState>();
+    State->bDuel = IsDuelPlaylist();
+    State->bPracticeDuel = Playlist == EPlaylist::DuelPractice;
+    State->bLobby = Playlist != EPlaylist::Team;
+    State->KillTarget = State->bDuel ? BWDuel::Target : BWContest::Target;
+}
+
 void ABWGameMode::StartPlay()
 {
     Super::StartPlay();
+    if (Playlist == EPlaylist::FrontEnd) return;
+    if (IsDuelPlaylist())
+    {
+        OpenDuelLobby(TEXT(""));
+        BalanceRoster();
+    }
+    else
+    {
+        if (!LoadCampus()) return;
+        StartRound();
+        BalanceRoster();
+    }
+    GetWorldTimerManager().SetTimer(Clock, this, &ABWGameMode::Refresh, .20f, true);
+}
+
+bool ABWGameMode::LoadCampus()
+{
+    if (bCampusReady) return true;
     FActorSpawnParameters Spawn;
     Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-    ABWCampus* Campus = GetWorld()->SpawnActor<ABWCampus>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
-    if (!Campus || !Campus->IsSurveyReady() || ABWCampus::GetVenues().IsEmpty())
+    ActiveCampus = GetWorld()->SpawnActor<ABWCampus>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+    bCampusReady = IsValid(ActiveCampus) && ActiveCampus->IsSurveyReady() && !ABWCampus::GetVenues().IsEmpty();
+    if (!bCampusReady)
     {
+        if (IsValid(ActiveCampus)) ActiveCampus->Destroy();
+        ActiveCampus = nullptr;
         ABWGameState* State = GetGameState<ABWGameState>();
         State->LastBulletin = TEXT("Campus data could not load. Check the survey files in this build.");
         State->ForceNetUpdate();
         UE_LOG(LogTemp, Error, TEXT("BookWarfare: campus initialization failed"));
-        return;
     }
-    bCampusReady = true;
-    StartRound();
-    BalanceRoster();
-    GetWorldTimerManager().SetTimer(Clock, this, &ABWGameMode::Refresh, .20f, true);
+    return bCampusReady;
 }
 
 void ABWGameMode::AssignHouse(ABWPlayerState* Reader) const
@@ -83,26 +122,33 @@ void ABWGameMode::PostLogin(APlayerController* NewPlayer)
         {
             const APlayerController* Other = It->Get();
             const ABWPlayerState* PS = Other ? Other->GetPlayerState<ABWPlayerState>() : nullptr;
-            if (PS && PS != Incoming && (PS->House == 0 || PS->House == 1)) ++HumanSides[PS->House];
+            if (PS && PS != Incoming && !Other->IsActorBeingDestroyed() && (PS->House == 0 || PS->House == 1))
+                ++HumanSides[PS->House];
         }
         Incoming->House = HumanSides[0] <= HumanSides[1] ? 0 : 1;
         Incoming->ForceNetUpdate();
     }
     Super::PostLogin(NewPlayer);
-    if (bCampusReady) BalanceRoster();
+    BalanceRoster();
+    if (IsDuelPlaylist() && GetGameState<ABWGameState>()->bLobby) RefreshDuelLobby();
     UE_LOG(LogTemp, Display, TEXT("BookWarfare: human joined"));
 }
 
 void ABWGameMode::Logout(AController* Exiting)
 {
+    const bool bHuman = Exiting && Exiting->IsPlayerController();
     Super::Logout(Exiting);
-    if (bCampusReady && !GetWorld()->bIsTearingDown)
+    if (GetWorld()->bIsTearingDown) return;
+    if (IsDuelPlaylist() && bHuman)
+        OpenDuelLobby(TEXT("Opponent left. The open seat is available."), Exiting);
+    else if (bCampusReady && Playlist == EPlaylist::Team)
         GetWorldTimerManager().SetTimerForNextTick(this, &ABWGameMode::BalanceRoster);
 }
 
 void ABWGameMode::BalanceRoster()
 {
-    if (!bCampusReady || GetWorld()->bIsTearingDown) return;
+    const bool bPractice = Playlist == EPlaylist::DuelPractice;
+    if (GetWorld()->bIsTearingDown || (!bPractice && (Playlist != EPlaylist::Team || !bCampusReady))) return;
     int32 Humans = 0;
     int32 HumanHouses[2] = {};
     TArray<ABWPlayerState*> NewReaders;
@@ -131,7 +177,7 @@ void ABWGameMode::BalanceRoster()
         if (const auto* PS = It->GetPlayerState<ABWPlayerState>())
             if (PS->House == 0 || PS->House == 1) ++Sizes[PS->House];
     }
-    const int32 Wanted = FMath::Max(0, BWContest::RosterSize - Humans);
+    const int32 Wanted = bPractice ? (Humans > 0 ? 1 : 0) : FMath::Max(0, BWContest::RosterSize - Humans);
     while (Bots.Num() > Wanted)
     {
         const int32 FullerHouse = Sizes[0] > Sizes[1] ? 0 : 1;
@@ -169,6 +215,8 @@ void ABWGameMode::BalanceRoster()
             }
         }
         PS->SetIsABot(true);
+        PS->bLobbyReady = bPractice;
+        PS->ForceNetUpdate();
         RestartPlayer(Bot);
         Bots.Add(Bot);
     }
@@ -227,7 +275,7 @@ void ABWGameMode::OpenEdition(ABWCharacter* Book)
 
 void ABWGameMode::RestartPlayer(AController* Player)
 {
-    if (!bCampusReady || !IsValid(Player) || Player->GetPawn()) return;
+    if (!bCampusReady || GetGameState<ABWGameState>()->bLobby || !IsValid(Player) || Player->GetPawn()) return;
     ABWPlayerState* PS = Player->GetPlayerState<ABWPlayerState>();
     if (!PS || PS->RespawnAt > GetWorld()->GetTimeSeconds()) return;
     AssignHouse(PS);
@@ -240,15 +288,16 @@ void ABWGameMode::StartRound()
 {
     ABWGameState* State = GetGameState<ABWGameState>();
     ++State->RoundNumber;
-    State->VenueIndex = BWContest::Field(State->RoundNumber, ABWCampus::GetVenues().Num());
+    if (!State->bDuel) State->VenueIndex = BWContest::Field(State->RoundNumber, ABWCampus::GetVenues().Num());
     State->RiverKills = State->QuadKills = 0;
     State->RecentEliminations.Reset();
     bAnnouncedReadingPeriod = false;
     State->WinningHouse = INDEX_NONE;
     State->bIntermission = false;
-    State->PhaseEndsAt = GetWorld()->GetTimeSeconds() + BWContest::RoundSeconds;
+    State->PhaseEndsAt = GetWorld()->GetTimeSeconds() + (State->bDuel ? BWDuel::RoundSeconds : BWContest::RoundSeconds);
     const FBWVenue& Field = ABWCampus::GetVenues()[State->VenueIndex];
-    State->LastBulletin = FString::Printf(TEXT("Housing Day draw: %s. First to %d mascot kills."), *Field.Name, BWContest::Target);
+    State->LastBulletin = State->bDuel ? FString::Printf(TEXT("Duel at %s. First to %d mascot kills."), *Field.Name, State->KillTarget) :
+        FString::Printf(TEXT("Housing Day draw: %s. First to %d mascot kills."), *Field.Name, State->KillTarget);
     ++State->EventId;
     SpawnSerial = 0;
     for (TActorIterator<ABWInkBolt> It(GetWorld()); It; ++It) It->Destroy();
@@ -277,7 +326,7 @@ void ABWGameMode::StartRound()
 bool ABWGameMode::IsPlayActive() const
 {
     const ABWGameState* State = GetGameState<ABWGameState>();
-    return bCampusReady && State && !State->bIntermission && GetWorld()->GetTimeSeconds() < State->PhaseEndsAt;
+    return bCampusReady && State && !State->bLobby && !State->bIntermission && GetWorld()->GetTimeSeconds() < State->PhaseEndsAt;
 }
 
 bool ABWGameMode::HitBook(ABWCharacter* Shooter, ABWCharacter* Target)
@@ -324,7 +373,7 @@ bool ABWGameMode::HitBook(ABWCharacter* Shooter, ABWCharacter* Target)
         bRecordedFirstKill = true;
         UE_LOG(LogTemp, Display, TEXT("BookWarfare: first mascot kill (%s vs %s)"), *Attacker->GetPlayerName(), *Defender->GetPlayerName());
     }
-    if (TeamKills >= BWContest::Target) EndRound();
+    if (TeamKills >= State->KillTarget) EndRound();
     State->ForceNetUpdate();
     return true;
 }
@@ -336,8 +385,29 @@ void ABWGameMode::EndRound()
     State->WinningHouse = BWContest::Winner(State->RiverKills, State->QuadKills);
     State->bIntermission = true;
     State->PhaseEndsAt = GetWorld()->GetTimeSeconds() + BWContest::RecessSeconds;
-    State->LastBulletin = State->WinningHouse == INDEX_NONE ? TEXT("Joint honours. Brain Break before the next field.") :
-        FString::Printf(TEXT("%s win! Brain Break before the next field."), *BWMatchText::Team(State->WinningHouse));
+    if (State->bDuel)
+    {
+        const bool bTie = State->WinningHouse == INDEX_NONE;
+        FString Winner = bTie ? TEXT("Draw") : BWMatchText::Team(State->WinningHouse);
+        for (const APlayerState* Player : State->PlayerArray)
+        {
+            const ABWPlayerState* Seat = Cast<ABWPlayerState>(Player);
+            if (!bTie && Seat && Seat->House == State->WinningHouse && !Seat->GetPlayerName().IsEmpty())
+            {
+                Winner = Seat->GetPlayerName();
+                break;
+            }
+        }
+        const int32 High = FMath::Max(State->RiverKills, State->QuadKills);
+        const int32 Low = FMath::Min(State->RiverKills, State->QuadKills);
+        State->LastBulletin = bTie ? FString::Printf(TEXT("Draw, %d–%d. Ready up for a rematch."), High, Low) :
+            FString::Printf(TEXT("%s won %d–%d. Ready up for a rematch."), *Winner, High, Low);
+    }
+    else
+    {
+        State->LastBulletin = State->WinningHouse == INDEX_NONE ? TEXT("Joint honours. Brain Break before the next field.") :
+            FString::Printf(TEXT("%s win! Brain Break before the next field."), *BWMatchText::Team(State->WinningHouse));
+    }
     ++State->EventId;
     State->ForceNetUpdate();
 }
@@ -346,10 +416,16 @@ void ABWGameMode::Refresh()
 {
     ABWGameState* State = GetGameState<ABWGameState>();
     const double Now = GetWorld()->GetTimeSeconds();
+    if (State->bLobby)
+    {
+        if (State->bDuel) RefreshDuelLobby();
+        return;
+    }
     if (Now >= State->PhaseEndsAt)
     {
-        if (State->bIntermission) StartRound();
-        else EndRound();
+        if (!State->bIntermission) EndRound();
+        else if (State->bDuel) OpenDuelLobby(State->LastBulletin);
+        else StartRound();
         return;
     }
     if (State->bIntermission) return;

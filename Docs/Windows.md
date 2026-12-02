@@ -24,13 +24,15 @@ The script finds the Unreal installation registered for the project or the stand
 .\Build-Windows.ps1 -EngineRoot 'D:\Epic Games\UE_5.5'
 ```
 
-The script compiles the editor target, runs the project's Unreal automation tests, cooks and packages a Win64 Development build, then launches a loopback match. The match check starts a round with possessed bots, connects a second game process and checks the client welcome and both player logins. Both processes must load the campus geometry. With both human players idle, a bot must knock out a rival book mascot, the remote client must receive a positive team score and the server must return a defeated mascot to play. The script prints the paths to the launcher and test reports when it finishes. [Unreal build and packaging operations](https://dev.epicgames.com/documentation/en-us/unreal-engine/build-operations-cooking-packaging-deploying-and-running-projects-in-unreal-engine?application_version=5.5)
+The script compiles the editor target, runs the project's Unreal automation tests, then cooks and packages a Win64 Development build. It also exercises a team match, a private 1v1 room and a solo practice duel using the packaged game. It prints the launcher and test report paths when it finishes. [Unreal build and packaging operations](https://dev.epicgames.com/documentation/en-us/unreal-engine/build-operations-cooking-packaging-deploying-and-running-projects-in-unreal-engine?application_version=5.5)
 
 ## Play or share
 
 Double-click `Saved\Builds\<run>\Windows\BookWarfare.exe`. To share a build, zip the entire `Windows` folder. Friends playing the packaged game can use the included prerequisite installer under `Engine\Extras\Redist\en-us` if their Windows installation needs the Visual C++ runtime.
 
-To play together, one player presses **M** and chooses **Host new match**. On the same network, friends enter the local address displayed in the host's menu (for example `192.168.1.20:7777`) and select **Join**. For internet play, friends can use a publicly reachable IPv4 address or a DNS name such as `books.example.org:7777`. Allow the game's UDP port through the host firewall and forward it to the host PC on networks that use a router with NAT. Players on the same virtual LAN can also use the host's address on that network. Omitting the port uses 7777.
+For a private duel, select **Host 1v1** in the launch lobby. Use **Copy address** in the reading room to share the host's local address (for example `192.168.1.20:7777`). Your friend enters it under **Join by address**. The host can choose the field with **Previous** and **Next**. When both players select **Ready**, a three-second countdown starts. Either player can choose **Unready** during the countdown. Both copies of the game then load the selected field. Play begins when both report that the campus is ready. To play alone, choose **Practice 1v1 with a bot**. The launch lobby also offers **Host team deathmatch** and **Play solo with bots**.
+
+For internet play, friends can use a publicly reachable IPv4 address or a DNS name such as `books.example.org:7777`. Allow the game's UDP port through the host firewall and forward it to the host PC on networks that use a router with NAT. Players on the same virtual LAN can also use the host's address on that network. Omitting the port uses 7777.
 
 The `<run>` folder name includes the build time. Each run has its own archive and test reports. Set `-OutputRoot 'D:\Games\BookWarfareBuilds'` to choose a different parent directory.
 
@@ -42,9 +44,15 @@ Start-MpScan -ScanType CustomScan -ScanPath 'D:\Games\BookWarfareBuilds\<run>\Wi
 
 ## Verify a build
 
-The editor automation report is `Reports\Automation\index.json`. Any failing project test, missing report or empty project test suite stops packaging. The packaged multiplayer check puts its `Host.log` and `Client.log` in `Reports\Multiplayer\<session>`. It exercises the connection entirely on the build PC. Two-PC LAN play, rendering, audio and controls still need an interactive playtest.
+The editor automation report is `Reports\Automation\index.json`. A failing test, an empty suite or a missing report stops packaging. The packaged smoke test saves separate `Team`, `Duel` and `Practice` logs under `Reports\Multiplayer\<session>`. It launches real game processes on loopback and checks these outcomes.
 
-To repeat just the packaged host, bot and client check, use the path the build printed.
+- In a team match, the host and remote player load the campus. Bots score, the remote player receives the updated score, and a defeated mascot respawns.
+- In a private duel, the host can ready up alone. A guest takes the second seat and a third process receives the full-room message. The guest can unready during the countdown. When both players ready again, the server waits for both PCs to confirm the campus is loaded before starting the round clock. The match has two human players and zero bots. After the guest leaves, the host returns to the room unready and a replacement can join.
+- In a practice duel, the bot occupies the second seat. After the local player readies up and confirms the campus has loaded, the round starts with one human and one bot.
+
+The local test controls send ready, unready and leave actions through the packaged Development game's normal lobby handlers. Rendering, audio, controls and a connection between two separate PCs still require an interactive playtest.
+
+To repeat the packaged checks, use the path printed by the build.
 
 ```powershell
 .\Scripts\Test-PackagedGame.ps1 -PackageDirectory 'D:\Games\BookWarfareBuilds\<run>\Windows'

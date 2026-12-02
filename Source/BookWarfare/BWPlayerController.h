@@ -2,12 +2,15 @@
 
 #include "CoreMinimal.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Engine/TimerHandle.h"
 #include "GameFramework/PlayerController.h"
 #include "BWPlayerController.generated.h"
 
-class SWidget;
+class ABWCampus;
+class UGameViewportClient;
 class UNetDriver;
-class SBWFieldMenu;
+class SBWLobbyWidget;
+enum class EBWMenuPage : uint8 { Closed, Front, Room, Field };
 
 UCLASS()
 class BOOKWARFARE_API ABWPlayerController : public APlayerController
@@ -16,14 +19,29 @@ class BOOKWARFARE_API ABWPlayerController : public APlayerController
 
 public:
     bool IsScoreboardOpen() const { return bShowScores; }
-    bool IsFieldMenuOpen() const { return FieldMenu.IsValid(); }
+    bool IsFieldMenuOpen() const { return Menu.IsValid(); }
+    bool IsTravelPending() const { return bTravelPending; }
+    bool IsJoiningRemote() const { return bJoiningRemote; }
     void CloseFieldMenu();
+    void HostDuel();
+    void PracticeDuel();
     void HostMatch();
-    void JoinMatch(const FString& Address);
     void ReturnToPractice();
+    void ReturnToFront();
+    void JoinMatch(const FString& Address);
+    void CancelJoin();
+    void ToggleDuelReady();
+    void ChangeDuelVenue(int32 Direction);
+    void CopyHostAddress();
+    void NextHostAddress();
+    bool HasAlternateAddresses() const { return ShareEndpoints.Num() > 1; }
     void QuitGame();
     FString GetSessionDescription() const;
+    const FString& GetShareAddress() const { return ShareAddress; }
     const FString& GetMenuMessage() const { return MenuMessage; }
+    UFUNCTION(Server, Reliable) void ServerSetLobbyReady(bool bReady);
+    UFUNCTION(Server, Reliable) void ServerSelectDuelVenue(int32 Direction);
+    UFUNCTION(Server, Reliable) void ServerReportDuelSurvey(ABWCampus* Campus, bool bLoaded);
 
 protected:
     virtual void BeginPlay() override;
@@ -31,17 +49,35 @@ protected:
     virtual void SetupInputComponent() override;
 
 private:
+    void SyncLobbyScreen();
+    void PollDuelSurvey(ABWCampus* Campus);
+    void SetMenuPage(EBWMenuPage Page);
     void OpenFieldMenu();
     void ShowScores();
     void HideScores();
+    void OpenPlaylist(const FString& Options);
+    void RefreshShareAddress();
     void ReportTravelIssue(const FString& Message);
     void ClearTravelIssue();
     void NetworkFailed(UWorld* FailedWorld, UNetDriver* Driver, ENetworkFailure::Type Type, const FString& Message);
     void TravelFailed(UWorld* FailedWorld, ETravelFailure::Type Type, const FString& Message);
-
+#if !UE_BUILD_SHIPPING
+    void PollDuelSmokeControl();
+    FString SmokeControlFile;
+    FString LastSmokeCommand;
+#endif
     bool bShowScores = false;
-    TSharedPtr<SBWFieldMenu> FieldMenu;
+    bool bTravelPending = false;
+    bool bJoiningRemote = false;
+    int32 LastDuelPhase = 0;
+    TWeakObjectPtr<ABWCampus> ReportedDuelSurvey;
+    EBWMenuPage CurrentPage = EBWMenuPage::Closed;
+    TSharedPtr<SBWLobbyWidget> Menu;
+    TWeakObjectPtr<UGameViewportClient> MenuViewport;
+    TArray<FString> ShareEndpoints;
     FString MenuMessage;
+    FString ShareAddress;
+    FTimerHandle LobbyScreenTimer;
     FDelegateHandle NetworkFailureHandle;
     FDelegateHandle TravelFailureHandle;
 };

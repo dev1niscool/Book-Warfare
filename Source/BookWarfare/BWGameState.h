@@ -4,6 +4,8 @@
 #include "GameFramework/GameStateBase.h"
 #include "BWGameState.generated.h"
 
+class ABWCampus;
+
 UCLASS()
 class BOOKWARFARE_API ABWGameState : public AGameStateBase
 {
@@ -11,6 +13,13 @@ class BOOKWARFARE_API ABWGameState : public AGameStateBase
 public:
     UPROPERTY(ReplicatedUsing=OnRep_TeamScores) int32 RiverKills = 0;
     UPROPERTY(ReplicatedUsing=OnRep_TeamScores) int32 QuadKills = 0;
+    UPROPERTY(Replicated) bool bLobby = true;
+    UPROPERTY(Replicated) bool bDuel = false;
+    UPROPERTY(Replicated) bool bPreparingDuel = false;
+    UPROPERTY(Replicated) TObjectPtr<ABWCampus> PreparingCampus;
+    UPROPERTY(Replicated) bool bPracticeDuel = false;
+    UPROPERTY(Replicated) int32 KillTarget = 25;
+    UPROPERTY(Replicated) float LobbyStartsAt = 0;
     UPROPERTY(Replicated) int32 RoundNumber = 0;
     UPROPERTY(Replicated) int32 WinningHouse = INDEX_NONE;
     UPROPERTY(Replicated) int32 VenueIndex = 0;

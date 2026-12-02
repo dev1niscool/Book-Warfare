@@ -5,6 +5,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "BWGameMode.generated.h"
 
+class ABWCampus;
 class ABWCharacter;
 class ABWPlayerState;
 
@@ -15,7 +16,15 @@ class BOOKWARFARE_API ABWGameMode : public AGameModeBase
 public:
     ABWGameMode();
     virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
+    virtual void InitGameState() override;
     virtual void StartPlay() override;
+    virtual void PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId,
+        FString& ErrorMessage) override;
+    virtual APlayerController* Login(UPlayer* NewPlayer, ENetRole InRemoteRole, const FString& Portal,
+        const FString& Options, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
+    void SetLobbyReady(APlayerController* Player, bool bReady);
+    void ReportDuelSurvey(APlayerController* Player, ABWCampus* Campus, bool bLoaded);
+    void SelectDuelVenue(APlayerController* Player, int32 Direction);
     virtual void RestartPlayer(AController* Player) override;
     virtual void PostLogin(APlayerController* NewPlayer) override;
     virtual void Logout(AController* Exiting) override;
@@ -23,7 +32,21 @@ public:
     bool IsPlayActive() const;
 
 private:
+    UPROPERTY() TObjectPtr<ABWCampus> ActiveCampus;
     FTimerHandle Clock;
+    enum class EPlaylist { FrontEnd, Team, Duel, DuelPractice };
+    EPlaylist Playlist = EPlaylist::FrontEnd;
+    bool IsDuelPlaylist() const;
+    bool LoadCampus();
+    FString DuelJoinError() const;
+    void OpenDuelLobby(const FString& Notice, AController* Leaving = nullptr);
+    void RefreshDuelLobby(AController* Leaving = nullptr);
+    void FinishDuelPreparation(int32 Humans, int32 Bots);
+    TSet<TWeakObjectPtr<APlayerController>> ConfirmedDuelPlayers;
+    double DuelLoadDeadline = 0;
+    void ResetLobbyReady(AController* Leaving = nullptr);
+    int32 LastLobbySeats = INDEX_NONE;
+    int32 LastLobbyReady = INDEX_NONE;
     int32 SpawnSerial = 0;
     bool bCampusReady = false;
     bool bRecordedFirstKill = false;

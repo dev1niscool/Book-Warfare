@@ -1,4 +1,5 @@
 #include "BWGameState.h"
+#include "BWCampus.h"
 #include "Net/UnrealNetwork.h"
 
 void ABWGameState::OnRep_TeamScores()
@@ -15,6 +16,13 @@ void ABWGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) co
     Super::GetLifetimeReplicatedProps(Out);
     DOREPLIFETIME(ABWGameState, RiverKills);
     DOREPLIFETIME(ABWGameState, QuadKills);
+    DOREPLIFETIME(ABWGameState, bLobby);
+    DOREPLIFETIME(ABWGameState, bDuel);
+    DOREPLIFETIME(ABWGameState, bPracticeDuel);
+    DOREPLIFETIME(ABWGameState, bPreparingDuel);
+    DOREPLIFETIME(ABWGameState, PreparingCampus);
+    DOREPLIFETIME(ABWGameState, KillTarget);
+    DOREPLIFETIME(ABWGameState, LobbyStartsAt);
     DOREPLIFETIME(ABWGameState, RoundNumber);
     DOREPLIFETIME(ABWGameState, WinningHouse);
     DOREPLIFETIME(ABWGameState, VenueIndex);

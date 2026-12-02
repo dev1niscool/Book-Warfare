@@ -1,16 +1,26 @@
 # Book Warfare
 
-**River Rapscallions vs. Quad Crusaders. First team to 25 kills wins.** Play as a flying library book with an enchanted quill in this first-person team deathmatch on a surveyed Harvard campus. Every rival book is another player or a bot that can fire back. Built for Windows in Unreal Engine 5.5.
+Play as a flying library book with an enchanted quill on a surveyed Harvard campus. Challenge a friend to a **1v1 duel**, practice against a bot, or play team deathmatch as the **River Rapscallions** and **Quad Crusaders**. Book Warfare is an Unreal Engine 5.5 C++ project for Windows and Linux.
 
 ![First-person view of an enchanted quill and rival flying books outside Widener Library](Docs/Images/river-quad-duel.webp)
 
 *Blender preview of a duel outside Widener, made with the shipped campus geometry and the quill and book designs. Lighting is an offline approximation.*
 
-## Play on Windows
+## Build and play
 
-Download and extract the [source release](https://github.com/dev1niscool/Book-Warfare/releases/latest). Install Unreal Engine 5.5 and Visual Studio 2022 with the Game development with C++ workload, then double-click **Build-and-Play.cmd**. It compiles the project, runs the Unreal tests, packages the game and opens it. After that, use the packaged **BookWarfare.exe**. Friends can use a copy of the same packaged Windows folder as the host without installing Unreal Editor. [Windows build and test guide](Docs/Windows.md)
+Download and extract the [source release](https://github.com/dev1niscool/Book-Warfare/releases/latest). After packaging, friends on the same platform can play using a copy of the entire packaged game folder.
 
-A solo match starts in Tercentenary Theatre, between Widener Library and Memorial Church. Press **M** to host a match or join a friend. On the same LAN, enter the address shown by the host. A remote friend can use a reachable IPv4 address or DNS name such as `books.example.org:7777`. Internet hosting requires UDP port 7777 to reach the host PC. The host runs the match and awards points. Bots fill empty places up to six contestants.
+- **Windows.** Install Unreal Engine 5.5 and Visual Studio 2022 with the Game development with C++ workload. Double-click **Build-and-Play.cmd** to compile, test, package and launch. For subsequent games, open the packaged **BookWarfare.exe**. [Windows build guide](Docs/Windows.md)
+- **Linux.** Extract the UE 5.5 Linux editor, then run `./Build-Linux.sh --engine-root /path/to/UE_5.5 --play`. The launcher compiles, tests and packages the game for Linux. For subsequent games, use the packaged **BookWarfare.sh**. [Linux build guide](Docs/Linux.md)
+
+## Play a 1v1 with a friend
+
+1. Choose **Host 1v1** from the opening menu. Pick a field, such as Tercentenary Theatre or Kirkland Court, and choose **Copy address**.
+2. On the same LAN, your friend pastes that address into **Join by address** and selects **Join**. For internet play, share a reachable IPv4 address or DNS name and route UDP port 7777 to the host. A shared virtual LAN also works.
+3. Both players see the two seats and choose **Ready**. A three-second countdown starts. Either player can unready before it finishes. Changing the field also clears readiness. The match clock starts once both computers confirm that the campus has loaded.
+4. The first book to score ten kills wins. If three minutes elapse, the higher score wins and equal scores draw. After the result, both players return to the room and can ready up for a rematch. If the guest leaves, another friend can take the seat.
+
+**Practice 1v1 with a bot** uses the same room and scoring rules. **Play solo with bots** and **Host team deathmatch** start a six-contestant team match, with bots filling open places. The first team field is Tercentenary Theatre, between Widener Library and Memorial Church.
 
 | Control | Action |
 | --- | --- |
@@ -31,11 +41,11 @@ Each book starts with three pages. Each rival ink hit removes a page. Landing th
 | 5 | Double Concentration |
 | 8 | Hoopes Prize |
 
-A death resets your streak. Each kill counts equally toward the team score. The match ends at 25 kills or after three minutes. The higher kill total wins at the bell and a tie shares honors. Ten seconds of Brain Break precede the next Housing Day field draw. Look for **HOLLIS Hold**, **Lamont Reserve**, and **Annenberg Tray** on the bot roster. [The Harvard references behind the names](Docs/CampusReferences.md)
+A death resets your streak. Each kill counts equally toward the team score. Team deathmatch ends at 25 kills or after three minutes. The higher kill total wins at the bell and a tie shares honors. In team play, ten seconds of Brain Break precede the next Housing Day field draw. Look for **HOLLIS Hold**, **Lamont Reserve**, and **Annenberg Tray** on the bot roster. [The Harvard references behind the names](Docs/CampusReferences.md)
 
 ## The campus
 
-The game uses the continuous Harvard map from the walkthrough. Twelve outdoor fields rotate through Tercentenary Theatre, Old Yard, seven River House courts and lawns, Radcliffe Quadrangle, Radcliffe Yard and Cambridge Common. The survey stays loaded between rounds. Cambridge’s street-light inventory places 1,124 poles around the map. The acorn lamps in Harvard Square and hanging teardrops along Memorial Drive use shapes based on the city’s lighting-study photographs. The positions and head counts come from the inventory, while heights and arm angles are estimates. Red brick, limestone, glass and slate use a simplified material palette, and the mesh keeps the authored façade details, gates and rooflines.
+The game uses the continuous Harvard map from the walkthrough. The twelve outdoor fields cover Tercentenary Theatre, Old Yard, seven River House courts and lawns, Radcliffe Quadrangle, Radcliffe Yard and Cambridge Common. Team play keeps the survey loaded between rounds. A duel loads the survey after both players ready up. Cambridge’s street-light inventory places 1,124 poles around the map. The acorn lamps in Harvard Square and hanging teardrops along Memorial Drive use shapes based on the city’s lighting-study photographs. The positions and head counts come from the inventory, while heights and arm angles are estimates. Red brick, limestone, glass and slate use a simplified material palette, and the mesh keeps the authored façade details, gates and rooflines.
 
 ![Widener Library and its steps, seen from Tercentenary Theatre](Docs/Images/campus-survey.webp)
 
@@ -58,4 +68,4 @@ The exporter measured each field against buildings, gate piers, trees, roads and
 
 The design study examines Trapstar Games’ two Hood Warfare titles, their official trailers and the separate browser project linked as a reference. The companion study follows five public game projects, including three whose authors describe using AI. Both studies connect a game mechanic to evidence and a playtest. The book models, quills, ink effects and synthesized sounds are original to this game. [Hood Warfare design study](Docs/DesignStudy.md) · [Open-source comparisons](Docs/OpenSourceStudy.md)
 
-Repository checks validate the campus data, compile the portable C++ tests and scan the checkout with ClamAV. The Windows builder separately checks the engine tests, cooked content, campus loading, a bot kill, a subsequent respawn and team-score replication in a packaged two-process multiplayer session. This source release was prepared on Linux. An Unreal Editor build, interactive playtest and Windows executable are pending verification on a Windows machine with the engine. [Verification workflow](.github/workflows/verify.yml) · [Windows guide](Docs/Windows.md)
+Repository checks validate the campus data, compile the portable C++ tests for scoring, address parsing and duel readiness, and scan the checkout with ClamAV. The Windows and Linux build launchers run the project's Unreal automation suite. The packaged multiplayer smoke test exercises team scoring, two human duelists, countdown cancellation, a full room, a replacement guest and bot practice. On Linux, run it with `./Build-Linux.sh --smoke`. This source release still needs a native Unreal build and an interactive two-player playtest. [Verification workflow](.github/workflows/verify.yml) · [Multiplayer test](Scripts/Test-PackagedGame.ps1) · [WorldGuessr lobby references](Docs/DesignStudy.md#inviting-a-friend-in-worldguessr)

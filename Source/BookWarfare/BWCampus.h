@@ -25,13 +25,16 @@ public:
     ABWCampus();
     static FVector FromMap(float EastM, float SouthM, float HeightM);
     static const TArray<FBWVenue>& GetVenues();
-    bool IsSurveyReady() const { return bSurveyReady; }
+    // These describe this peer's local package, independently of the server's result.
+    bool IsSurveyReady() const { return SurveyState == ESurveyState::Ready; }
+    bool HasSurveyFailed() const { return SurveyState == ESurveyState::Failed; }
 
 protected:
     virtual void BeginPlay() override;
 
 private:
-    bool bSurveyReady = false;
+    enum class ESurveyState : uint8 { Pending, Ready, Failed };
+    ESurveyState SurveyState = ESurveyState::Pending;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> SurveyGround;
     UPROPERTY() TObjectPtr<USkyLightComponent> Daylight;
     UPROPERTY() TObjectPtr<UMaterialInterface> SurveyMaterial;

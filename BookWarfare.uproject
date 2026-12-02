@@ -2,7 +2,7 @@
   "FileVersion": 3,
   "EngineAssociation": "5.5",
   "Category": "Games",
-  "Description": "A first-person enchanted-book team deathmatch on a surveyed Harvard campus.",
+  "Description": "First-person enchanted-book duels and team deathmatch on a surveyed Harvard campus.",
   "Modules": [{ "Name": "BookWarfare", "Type": "Runtime", "LoadingPhase": "Default" }],
   "Plugins": [{ "Name": "ProceduralMeshComponent", "Enabled": true }]
 }
