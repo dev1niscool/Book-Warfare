@@ -6,7 +6,27 @@ Play as a flying library book with an enchanted quill on a surveyed Harvard camp
 
 *Blender preview of a duel outside Widener, made with the shipped campus geometry and the quill and book designs. Lighting is an offline approximation.*
 
-## Build and play
+## Play in a browser
+
+**[Launch Book Warfare on GitHub Pages](https://dev1niscool.github.io/Book-Warfare/)**
+
+- Choose **Solo play** for a practice duel or a 3v3 team match with bots. Choose a book name and one of the twelve Harvard fields. In a duel, select **Ready up** to begin.
+- Choose **Host a room** to play with friends. Share **Copy link** with your opponent. Both browsers show the roster, wait for the players to ready up, and load the chosen field before the round starts. Duel rooms hold two people. Team rooms hold up to six, and bots fill the remaining positions.
+- Use WASD and mouse to move and aim, Shift to sprint, Space to jump, and the left mouse button to cast. Hold Tab for standings and press Esc for the match menu. On a touchscreen, use the floating movement stick, drag to look, and press Cast to fire.
+
+The Three.js edition runs in a WebGL 2 browser and uses the same surveyed campus, venues and scoring rules as the native game. WebRTC connects browser players to each other. Regular invite links use the public PeerJS signaling service. The room's **Manual connection** option lets a pair exchange an offer and reply when signaling is unavailable. A network that blocks all usable WebRTC paths may require a different connection. Browser multiplayer uses its own protocol and sessions are hosted by the player who created the room.
+
+To run the browser project locally with Node.js 22.12 or later:
+
+```bash
+cd web
+npm ci
+npm run dev
+```
+
+Run `npm test` for the rules and room checks and `npm run build` to generate `web/dist`. The Pages workflow publishes that directory from this repository. [Browser source](web/) · [Campus data credits](Content/Campus/SOURCES.md) · [GitHub Pages workflow](.github/workflows/browser-pages.yml)
+
+## Build the native game
 
 Download and extract the [source release](https://github.com/dev1niscool/Book-Warfare/releases/latest). After packaging, friends on the same platform can play using a copy of the entire packaged game folder.
 

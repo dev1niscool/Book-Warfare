@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#201d25" />
+    <meta
+      name="description"
+      content="Play as a flying library book in a magical Harvard campus arena. Duel a friend or lead the River and Quad teams in a quill battle."
+    />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <title>Book Warfare · Harvard Arena</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <main id="app">
+      <section id="home-screen" aria-label="Main menu">
+        <div class="hero">
+          <div class="hero-art" aria-hidden="true"></div>
+          <header class="masthead gutter">
+            <div class="brand">
+              <span class="book-mark" aria-hidden="true"><i></i><b></b></span> Harvard Arena
+            </div>
+            <div class="top-actions">
+              <button type="button" class="utility" data-info="guide">
+                <span class="key-icon" aria-hidden="true">?</span> How to play</button
+              ><button type="button" class="utility" data-info="settings" aria-label="Settings">
+                <span class="gear-icon" aria-hidden="true">⚙</span>
+                <span class="settings-label">Settings</span>
+              </button>
+            </div>
+          </header>
+          <div class="hero-copy gutter">
+            <h1>
+              <span>Book</span><span>Warfare<span class="title-period">.</span></span>
+            </h1>
+            <p>Flying books. Enchanted quills. Harvard is your arena.</p>
+          </div>
+          <div class="art-caption">
+            <span aria-hidden="true">⌖</span><span>Tercentenary Theatre <small>Harvard Yard</small></span>
+          </div>
+        </div>
+        <form class="setup gutter" id="setup-form">
+          <div class="setup-tabs" aria-label="Play options">
+            <button type="button" class="mode-tab" data-mode="solo" aria-pressed="true">
+              <span class="solo-icon" aria-hidden="true"></span> Solo play
+            </button>
+            <button type="button" class="mode-tab" data-mode="host" aria-pressed="false">
+              <span class="group-icon" aria-hidden="true"></span> Host a room
+            </button>
+            <button type="button" class="mode-tab" data-mode="join" aria-pressed="false">
+              <span aria-hidden="true" class="join-icon">↳</span> Join a room
+            </button>
+          </div>
+          <div class="setup-grid">
+            <label class="field"
+              >Book name<input
+                id="player-name"
+                maxlength="24"
+                autocomplete="nickname"
+                placeholder="Player"
+                value="Player"
+            /></label>
+            <label class="field" id="format-field"
+              >Match<select id="format">
+                <option value="duel">1v1 Duel</option>
+                <option value="team">3v3 Team match</option>
+              </select></label
+            >
+            <label class="field" id="arena-field">Field<select id="field"></select></label>
+            <label class="field" id="code-field" hidden
+              >Invite link or code<input
+                id="room-code"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Paste an invitation"
+            /></label>
+            <button type="submit" class="primary launch">
+              <span id="launch-label">Play now</span><span aria-hidden="true">↗</span>
+            </button>
+          </div>
+          <div class="setup-note">
+            <span class="live-dot" aria-hidden="true"></span
+            ><span id="format-note">Play against one bot. First to 10 eliminations.</span>
+          </div>
+          <button type="button" id="manual-join" class="text-action" hidden>Use a manual invitation</button>
+          <p class="inline-msg" id="home-message" role="status" hidden></p>
+        </form>
+      </section>
+
+      <section id="room-screen" class="interior" hidden aria-labelledby="room-heading">
+        <header class="masthead gutter">
+          <div class="brand">
+            <span class="book-mark" aria-hidden="true"><i></i><b></b></span> Harvard Arena
+          </div>
+          <button type="button" class="utility" data-action="leave">← Main menu</button>
+        </header>
+        <div class="room-layout gutter">
+          <div class="room-title">
+            <p class="overline" id="room-format">Online duel</p>
+            <h2 id="room-heading">Match room<span>.</span></h2>
+            <p class="room-status" id="room-status" role="status">Waiting for players.</p>
+          </div>
+          <div class="room-card">
+            <div class="card-title">
+              <h3>Players</h3>
+              <span id="seat-count"></span>
+            </div>
+            <ul id="roster" class="roster"></ul>
+            <label class="field room-field">Field<select id="room-field"></select></label>
+            <button type="button" id="ready" class="primary">
+              Ready up <span aria-hidden="true">✓</span>
+            </button>
+          </div>
+          <div class="invite-card" id="invite-card">
+            <div class="card-title"><h3>Invite a friend</h3></div>
+            <div class="share-row">
+              <output id="invite-code" aria-label="Room code">—</output
+              ><button id="copy-code" class="line-btn" type="button">Copy code</button
+              ><button id="copy-link" class="line-btn" type="button">Copy link</button>
+            </div>
+            <input id="invite-fallback" hidden readonly aria-label="Invitation to copy" />
+          </div>
+          <details class="manual-card" id="manual">
+            <summary>Manual connection</summary>
+            <p id="manual-help"></p>
+            <button type="button" class="line-btn" id="make-offer" data-manual="offer">
+              Create invitation
+            </button>
+            <label class="field manual-input" id="manual-in-label"
+              ><span id="manual-in-title">Paste the reply</span
+              ><textarea id="manual-in" spellcheck="false" rows="2"></textarea>
+            </label>
+            <button type="button" class="line-btn" id="manual-send">Connect</button>
+            <div id="manual-output" hidden>
+              <label class="field manual-input"
+                ><span id="manual-out-title">Your invitation</span
+                ><textarea id="manual-out" readonly rows="2" spellcheck="false"></textarea></label
+              ><button type="button" class="line-btn" id="copy-manual">Copy text</button>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <div id="game-screen" hidden>
+        <canvas id="arena" aria-label="Book Warfare playing field" tabindex="0"></canvas>
+        <div id="hud">
+          <div class="score-clock">
+            <div class="score-side river"><span id="river-label">River</span><b id="river-score">0</b></div>
+            <div class="clock" id="clock">3:00</div>
+            <div class="score-side quad"><b id="quad-score">0</b><span id="quad-label">Quad</span></div>
+          </div>
+          <div class="hud-tools">
+            <button type="button" title="Standings" aria-label="Standings" id="hud-scores">≡</button
+            ><button type="button" title="Match menu" aria-label="Match menu" data-action="pause">Ⅱ</button>
+          </div>
+          <div class="health">
+            <div class="page-icon" aria-hidden="true">▤</div>
+            <div>
+              <small>Pages</small>
+              <div class="page-bars" id="pages" aria-label="3 pages"></div>
+            </div>
+            <div class="streak" id="streak" hidden></div>
+          </div>
+          <div class="field-bug" id="field-bug"></div>
+          <div class="reticle" aria-hidden="true"><i></i></div>
+          <div class="combat-feed" id="combat-feed"></div>
+          <div class="combat-status" id="combat-status" role="status" hidden></div>
+        </div>
+        <aside id="standings" class="game-sheet" aria-label="Match standings" hidden>
+          <div class="sheet-card">
+            <div class="card-title">
+              <h3>Standings</h3>
+              <button type="button" class="line-btn" id="close-scores" aria-label="Close standings">
+                Close
+              </button>
+            </div>
+            <div id="standings-content"></div>
+          </div>
+        </aside>
+      </div>
+
+      <section id="loading-screen" class="state-cover" aria-labelledby="load-heading" hidden>
+        <div class="state-box">
+          <span class="book-mark large" aria-hidden="true"><i></i><b></b></span>
+          <h2 id="load-heading">Opening field<span>.</span></h2>
+          <p id="load-message" role="status">Loading the campus…</p>
+          <progress id="load-progress" max="1"></progress
+          ><button type="button" class="line-btn" data-action="leave">Main menu</button>
+        </div>
+      </section>
+
+      <section id="result-screen" class="state-cover" hidden aria-labelledby="result-title">
+        <div class="state-box result-box">
+          <p class="overline">Match result</p>
+          <h2 id="result-title">Round complete</h2>
+          <p id="result-message"></p>
+          <div class="result-scores">
+            <div class="river"><small id="result-river-label">River</small><b id="result-river">0</b></div>
+            <span> / </span>
+            <div class="quad"><small id="result-quad-label">Quad</small><b id="result-quad">0</b></div>
+          </div>
+          <div id="result-standings"></div>
+          <div class="sheet-buttons">
+            <button type="button" id="rematch" class="primary" data-action="rematch">
+              Play again <span aria-hidden="true">↻</span></button
+            ><button type="button" class="line-btn" data-action="leave">Main menu</button>
+          </div>
+        </div>
+      </section>
+
+      <dialog id="sheet">
+        <div class="sheet-top">
+          <span class="brand"
+            ><span class="book-mark small" aria-hidden="true"><i></i><b></b></span> Book Warfare</span
+          ><button type="button" class="dialog-close" id="close-dialog" aria-label="Close dialog">×</button>
+        </div>
+        <div class="dialog-content" id="panel-guide" hidden>
+          <h2>How to play<span>.</span></h2>
+          <p>
+            Each book has three pages. Land three ink hits to eliminate a rival. Your book rebinds after three
+            seconds.
+          </p>
+          <dl class="controls-list">
+            <div>
+              <dt>Move</dt>
+              <dd>W A S D</dd>
+            </div>
+            <div>
+              <dt>Aim &amp; fire</dt>
+              <dd>Mouse · Click / F</dd>
+            </div>
+            <div>
+              <dt>Jump / sprint</dt>
+              <dd>Space / Shift or R</dd>
+            </div>
+            <div>
+              <dt>Standings / menu</dt>
+              <dd>Tab / Esc</dd>
+            </div>
+          </dl>
+          <p class="mobile-help">
+            On touchscreens, drag the move and look areas and use the fire, jump and sprint controls.
+          </p>
+          <p>
+            Duel to 10 eliminations or take the River Rapscallions and Quad Crusaders to 25 in a team match.
+          </p>
+          <p class="campus-credits">
+            Campus credits<br /><a
+              href="https://www.cambridgema.gov/gis/3d/3ddata"
+              target="_blank"
+              rel="noopener"
+              >City of Cambridge GIS</a
+            >
+            ·
+            <a
+              href="https://www.mass.gov/info-details/massgis-data-lidar-terrain-data"
+              target="_blank"
+              rel="noopener"
+              >USGS / MassGIS</a
+            >
+            ·
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+              >© OpenStreetMap contributors</a
+            >
+            · <a href="./campus/SOURCES.md" target="_blank" rel="noopener">Full credits</a>
+          </p>
+        </div>
+        <div class="dialog-content" id="panel-settings" hidden>
+          <h2>Settings<span>.</span></h2>
+          <label class="range-label"
+            >Look sensitivity <output id="sensitivity-value">1.0×</output
+            ><input type="range" min="0.35" max="2" step="0.05" id="sensitivity"
+          /></label>
+          <label class="check-label"><input type="checkbox" id="sound" /> Game sound</label
+          ><label class="range-label"
+            >Volume <output id="volume-value">65%</output
+            ><input type="range" min="0" max="1" step=".05" id="volume"
+          /></label>
+        </div>
+        <div class="dialog-content" id="panel-pause" hidden>
+          <h2>Match menu<span>.</span></h2>
+          <button type="button" class="primary" data-action="resume">
+            Resume match <span aria-hidden="true">↗</span>
+          </button>
+          <div class="pause-links">
+            <button class="line-btn" type="button" data-info="guide">How to play</button
+            ><button type="button" class="line-btn" data-info="settings">Settings</button
+            ><button type="button" class="text-action" data-action="leave">Main menu</button>
+          </div>
+        </div>
+        <div class="dialog-content" id="panel-error" hidden>
+          <h2>Unable to continue<span>.</span></h2>
+          <p id="error-message" role="alert"></p>
+          <div class="sheet-buttons">
+            <button class="primary" type="button" data-action="retry">
+              Try again <span aria-hidden="true">↻</span></button
+            ><button class="line-btn" type="button" data-action="leave">Main menu</button>
+          </div>
+        </div>
+      </dialog>
+      <p id="copy-notice" role="status" hidden></p>
+    </main>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

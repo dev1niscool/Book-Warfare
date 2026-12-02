@@ -12,3 +12,6 @@
 *.VC.db
 __pycache__/
 *.pyc
+/web/node_modules/
+/web/dist/
+/web/test-results/
