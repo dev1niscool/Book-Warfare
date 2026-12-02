@@ -1,0 +1,13 @@
+// Generated from the certified clearings in Content/Campus/Survey.json.
+    {TEXT("Tercentenary Theatre"), FVector(3800, -36300, 0), 850.0f},
+    {TEXT("Old Yard"), FVector(-5500, -39400, 0), 950.0f},
+    {TEXT("Kirkland Court"), FVector(-32100, 350, 0), 1000.0f},
+    {TEXT("Eliot Courtyard"), FVector(-37000, 9350, 0), 1200.0f},
+    {TEXT("Lowell Courtyard"), FVector(-13000, 960, 0), 1150.0f},
+    {TEXT("Winthrop Courts"), FVector(-14300, 9120, 0), 1200.0f},
+    {TEXT("Quincy Courtyard"), FVector(-1390, 5640, 0), 1150.0f},
+    {TEXT("Dunster Courtyard"), FVector(5520, 26770, 0), 1200.0f},
+    {TEXT("Leverett Lawn"), FVector(150, 21050, 0), 900.0f},
+    {TEXT("Radcliffe Quadrangle"), FVector(-61100, -118500, 0), 1200.0f},
+    {TEXT("Radcliffe Yard"), FVector(-49260, -66580, 0), 1200.0f},
+    {TEXT("Cambridge Common"), FVector(-36410, -65700, 0), 1200.0f},

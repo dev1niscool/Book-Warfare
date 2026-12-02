@@ -1,0 +1,59 @@
+name: Verify Book Warfare
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  project:
+    name: Project, campus data and portable game tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - name: Validate Unreal configuration, inputs and campus payload
+        run: python3 Tools/verify_source.py
+      - name: Compile and run the portable rules tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Wpedantic Tests/ContestRules.cpp -o "$RUNNER_TEMP/contest-rules"
+          "$RUNNER_TEMP/contest-rules"
+      - name: Compile and run the join-address parser tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Wpedantic -I Source/BookWarfare Tests/menu_addresses.cpp -o "$RUNNER_TEMP/menu-addresses"
+          "$RUNNER_TEMP/menu-addresses"
+
+  antivirus:
+    name: ClamAV signature scan of checkout
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # Pin the scanner. The stable image supplies refreshed signature files only.
+      ENGINE_IMAGE: clamav/clamav@sha256:ca5bf3e02432df21b3896d62117c6fe1458bc40a509bed8ef82c6e308a2144c4
+      DEFINITIONS_IMAGE: clamav/clamav:stable
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch current ClamAV signatures
+        run: |
+          docker pull "$DEFINITIONS_IMAGE"
+          docker image inspect --format 'Signature image {{index .RepoDigests 0}}' "$DEFINITIONS_IMAGE"
+          container=$(docker create "$DEFINITIONS_IMAGE")
+          trap 'docker rm -v "$container" > /dev/null' EXIT
+          mkdir "$RUNNER_TEMP/clam-definitions"
+          docker cp "$container:/var/lib/clamav/." "$RUNNER_TEMP/clam-definitions/"
+      - name: Scan all shipped source and data, failing on detection or scan error
+        run: |
+          docker pull "$ENGINE_IMAGE"
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --user "$(id -u):$(id -g)" --tmpfs /tmp --entrypoint sigtool \
+            -v "$RUNNER_TEMP/clam-definitions:/definitions:ro" "$ENGINE_IMAGE" --info /definitions/daily.cvd
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --user "$(id -u):$(id -g)" \
+            --tmpfs /tmp --entrypoint clamscan \
+            -v "$GITHUB_WORKSPACE:/scan:ro" -v "$RUNNER_TEMP/clam-definitions:/definitions:ro" \
+            "$ENGINE_IMAGE" --database=/definitions --fail-if-cvd-older-than=7 \
+            --recursive --infected --alert-exceeds-max '--exclude-dir=^/scan/\.git($|/)' /scan

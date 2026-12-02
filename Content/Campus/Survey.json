@@ -1,0 +1,122 @@
+{
+  "source_revision": "3e7425cff3eb7766dd7de9458cae1443a17e6bf6",
+  "source_footprints": 2766,
+  "source_3d_mesh_records": 2739,
+  "source_3d_triangles": 317321,
+  "source_surfaces": 5651,
+  "source_road_and_path_centerlines": 5293,
+  "road_markings": 643,
+  "pitch_markings": 576,
+  "municipal_parks": 43,
+  "osm_lawns": 477,
+  "source_texture_swatches": 265,
+  "architecture_layers": {
+    "Campus architecture": 533021,
+    "Yard monuments": 13453,
+    "House architecture": 25727,
+    "Western river elevations": 9893,
+    "Eastern river elevations": 28735,
+    "Western house details": 11790,
+    "Corridor landmarks": 9014,
+    "Clubhouse exteriors": 12297,
+    "Roof caps": 952,
+    "Roof equipment": 446,
+    "Pusey entrance": 4048,
+    "Yard fences and gates": 17170,
+    "Harvard Square": 24361,
+    "Measured roof forms": 100
+  },
+  "source_registered_window_positions": 41326,
+  "trees": 8210,
+  "tiles": 120,
+  "visible_triangles": 1269001,
+  "collision_triangles": 332301,
+  "bytes": 20537774,
+  "sha256": "e41d35a673b3a66136b11194deb1d5ad9ea48e81c748b30c6b19097c48201dac",
+  "venues": [
+    {
+      "name": "Tercentenary Theatre",
+      "east_cm": 3800,
+      "south_cm": -36300,
+      "radius_cm": 850,
+      "clearance_cm": 961
+    },
+    {
+      "name": "Old Yard",
+      "east_cm": -5500,
+      "south_cm": -39400,
+      "radius_cm": 950,
+      "clearance_cm": 1071
+    },
+    {
+      "name": "Kirkland Court",
+      "east_cm": -32100,
+      "south_cm": 350,
+      "radius_cm": 1000,
+      "clearance_cm": 1126
+    },
+    {
+      "name": "Eliot Courtyard",
+      "east_cm": -37000,
+      "south_cm": 9350,
+      "radius_cm": 1200,
+      "clearance_cm": 1420
+    },
+    {
+      "name": "Lowell Courtyard",
+      "east_cm": -13000,
+      "south_cm": 960,
+      "radius_cm": 1150,
+      "clearance_cm": 1293
+    },
+    {
+      "name": "Winthrop Courts",
+      "east_cm": -14300,
+      "south_cm": 9120,
+      "radius_cm": 1200,
+      "clearance_cm": 1337
+    },
+    {
+      "name": "Quincy Courtyard",
+      "east_cm": -1390,
+      "south_cm": 5640,
+      "radius_cm": 1150,
+      "clearance_cm": 1286
+    },
+    {
+      "name": "Dunster Courtyard",
+      "east_cm": 5520,
+      "south_cm": 26770,
+      "radius_cm": 1200,
+      "clearance_cm": 1391
+    },
+    {
+      "name": "Leverett Lawn",
+      "east_cm": 150,
+      "south_cm": 21050,
+      "radius_cm": 900,
+      "clearance_cm": 1024
+    },
+    {
+      "name": "Radcliffe Quadrangle",
+      "east_cm": -61100,
+      "south_cm": -118500,
+      "radius_cm": 1200,
+      "clearance_cm": 1429
+    },
+    {
+      "name": "Radcliffe Yard",
+      "east_cm": -49260,
+      "south_cm": -66580,
+      "radius_cm": 1200,
+      "clearance_cm": 1415
+    },
+    {
+      "name": "Cambridge Common",
+      "east_cm": -36410,
+      "south_cm": -65700,
+      "radius_cm": 1200,
+      "clearance_cm": 2482
+    }
+  ]
+}

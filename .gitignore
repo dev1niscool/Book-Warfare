@@ -1,0 +1,14 @@
+/Binaries/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/StagedBuilds/
+/Artifacts/
+/Dist/
+/.vs/
+/.vscode/
+*.sln
+*.suo
+*.VC.db
+__pycache__/
+*.pyc

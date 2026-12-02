@@ -1,0 +1,55 @@
+# Build Book Warfare on Windows
+
+Install Unreal Engine **5.5** from the Epic Games Launcher. In Visual Studio Installer, install Visual Studio 2022 with **Game development with C++**, the MSVC v143 x64/x86 tools and Windows SDK 10.0.22621.0. If UnrealBuildTool asks for the compiler used for UE 5.5, the Individual components tab offers MSVC v143 14.38 (VS 17.8). Epic used that compiler and SDK on its 5.5 build farm. [Install Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/install-unreal-engine?application_version=5.5) · [UE 5.5 release notes](https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-5-5-release-notes?application_version=5.5)
+
+Clone the project to a local folder. Cloning also works on PCs where PowerShell blocks unsigned scripts extracted from a downloaded ZIP.
+
+```powershell
+git clone https://github.com/dev1niscool/Book-Warfare.git
+```
+
+Close the Unreal Editor and double-click **Build-and-Play.cmd** in the repository. It builds and tests the game, then launches it. The window stays open if a build step fails.
+
+To package without launching, run this command from PowerShell in the repository root.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\Build-Windows.ps1
+```
+
+The script finds the Unreal installation registered for the project or the standard Epic Games installation directory. For a custom engine installation, pass its directory directly.
+
+```powershell
+.\Build-Windows.ps1 -EngineRoot 'D:\Epic Games\UE_5.5'
+```
+
+The script compiles the editor target, runs the project's Unreal automation tests, cooks and packages a Win64 Development build, then launches a loopback match. The match check starts a round with possessed bots, connects a second game process and checks the client welcome and both player logins. Both processes must load the campus geometry. With both human players idle, a bot must earn a point on the server and the connected client must receive a positive team score. The script prints the paths to the launcher and test reports when it finishes. [Unreal build and packaging operations](https://dev.epicgames.com/documentation/en-us/unreal-engine/build-operations-cooking-packaging-deploying-and-running-projects-in-unreal-engine?application_version=5.5)
+
+## Play or share
+
+Double-click `Saved\Builds\<run>\Windows\BookWarfare.exe`. To share a build, zip the entire `Windows` folder. Friends playing the packaged game can use the included prerequisite installer under `Engine\Extras\Redist\en-us` if their Windows installation needs the Visual C++ runtime.
+
+To play together, one player presses **M** and chooses **Host new match**. On the same network, friends enter the local address displayed in the host's menu (for example `192.168.1.20:7777`) and select **Join**. For internet play, friends can use a publicly reachable IPv4 address or a DNS name such as `books.example.org:7777`. Allow the game's UDP port through the host firewall and forward it to the host PC on networks that use a router with NAT. Players on the same virtual LAN can also use the host's address on that network. Omitting the port uses 7777.
+
+The `<run>` folder name includes the build time. Each run has its own archive and test reports. Set `-OutputRoot 'D:\Games\BookWarfareBuilds'` to choose a different parent directory.
+
+To scan the package you will distribute with Microsoft Defender, run the following on the build PC with Defender active. Substitute the actual archive path.
+
+```powershell
+Start-MpScan -ScanType CustomScan -ScanPath 'D:\Games\BookWarfareBuilds\<run>\Windows'
+```
+
+## Verify a build
+
+The editor automation report is `Reports\Automation\index.json`. Any failing project test, missing report or empty project test suite stops packaging. The packaged multiplayer check puts its `Host.log` and `Client.log` in `Reports\Multiplayer\<session>`. It exercises the connection entirely on the build PC. Two-PC LAN play, rendering, audio and controls still need an interactive playtest.
+
+To repeat just the packaged host, bot and client check, use the path the build printed.
+
+```powershell
+.\Scripts\Test-PackagedGame.ps1 -PackageDirectory 'D:\Games\BookWarfareBuilds\<run>\Windows'
+```
+
+Standalone smoke runs save logs under `Saved\Smoke\<session>`. Pass `-SkipSmoke` to the build script when you only need a package and an editor automation report.
+
+## About the editor MCP tutorial
+
+The linked tutorial uses the experimental Unreal MCP plugin in **Unreal Engine 5.8**. It connects a coding client to a live editor with the project open. Book Warfare's 5.5 build and test commands use UnrealBuildTool, the editor command-line executable and AutomationTool, all included with the engine. [Community tutorial](https://dev.epicgames.com/community/learning/tutorials/DEKE/using-the-unreal-engine-5-mcp-server-with-claude-code-codex-cli-and-cursor) · [Author's full walkthrough and prerequisites](https://unrealops.substack.com/p/using-the-unreal-engine-5-mcp-server)

@@ -1,0 +1,8 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.5",
+  "Category": "Games",
+  "Description": "A first-person campus sport about returning extremely overdue books.",
+  "Modules": [{ "Name": "BookWarfare", "Type": "Runtime", "LoadingPhase": "Default" }],
+  "Plugins": [{ "Name": "ProceduralMeshComponent", "Enabled": true }]
+}
